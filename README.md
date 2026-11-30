@@ -80,24 +80,23 @@ And 60 card backs, from vintage engravings to modern minimal patterns — or you
 
 ## Install
 
-**Windows** — download [Barbu-Setup-Windows.exe](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Setup-Windows.exe)
-and open it: a small window installs the game (no administrator rights needed), adds a shortcut
-to the Desktop and the Start menu, and lists Barbu in *Settings → Apps*, where it can be uninstalled.
-If Windows SmartScreen warns you (the installer is not signed), click *More info* → *Run anyway*.
+**Click the file for your computer** — it downloads directly, everything is included. All versions: [latest release](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest).
+Prefer not to install anything? [Play online](https://mortalhammer92.github.io/Barbu_cardgame/) — the same game in your browser.
 
-**macOS** — download the disk image for your Mac
-([Apple Silicon](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg) or
-[Intel](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg)), open it and drag
-Barbu onto *Applications*. The first time, right-click Barbu → *Open* (the app is not notarised).
+| System | File | How to install |
+|---|---|---|
+| **Windows** 10/11 (64-bit) | [`Barbu-Setup-Windows.exe`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Setup-Windows.exe) | Double-click → **Install**. A *Barbu* icon appears on the Desktop and in the Start menu. No admin rights needed. |
+| **macOS** (Apple Silicon) | [`Barbu-macOS-AppleSilicon.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg) | Open it, drag **Barbu** into *Applications*. |
+| **macOS** (Intel) | [`Barbu-macOS-Intel.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg) | Same as above. |
+| **Linux** (x86_64) | [`Barbu-Linux.tar.gz`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz) | Extract, then run `./Barbu/installer.sh` (no sudo). Barbu appears in your applications menu and on the Desktop. |
 
-**Linux** — download [Barbu-Linux.tar.gz](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz), then:
+**First launch warnings.** The game is free and not signed with a paid certificate, so the system warns you the first time:
 
-```bash
-tar -xzf Barbu-Linux.tar.gz && ./Barbu/installer.sh      # menu entry + desktop shortcut, no sudo
-~/.local/share/Barbu-app/installer.sh --uninstall          # to remove it
-```
+- **Windows** — *"Windows protected your PC"*: click **More info** → **Run anyway**.
+- **macOS** — *"Barbu cannot be opened"*: open **System Settings** → **Privacy & Security**, scroll down and click **Open Anyway** (only once).
 
-**Any computer** — [play online](https://mortalhammer92.github.io/Barbu_cardgame/): the same game in your browser.
+**Uninstall** — Windows: *Settings → Apps → Barbu → Uninstall* (you choose whether to keep your saved game and settings).
+macOS: drag the app to the Bin. Linux: `~/.local/share/Barbu-app/installer.sh --uninstall`.
 
 ## Rules
 
