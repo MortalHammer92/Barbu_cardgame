@@ -34,7 +34,7 @@
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz"><img src="https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux"></a>
 </p>
 
-<p align="center"><img src="docs/screenshot.png" width="860" alt="Barbu card game screenshot: a hand of the General contract against three AI players, with the score sheet and the coach suggesting a card"></p>
+<p align="center"><img src="docs/screenshot-en.png" width="860" alt="Barbu card game screenshot: a hand of the General contract against three AI players, with the score sheet and the coach suggesting a card"></p>
 
 **Barbu** (also called *Le Barbu* or *Tafferan*) is a classic French **trick-taking card game for four players**,
 a cousin of Hearts, King and Rosbiratschka. Each hand has its own contract — no tricks, no hearts,
@@ -66,6 +66,17 @@ No ads, no account, no internet needed.
 - **5 languages**, detected automatically: French, English, Spanish, German, Italian.
 - **Saved automatically**: close the app in the middle of a hand, it resumes where you left it.
 - **No ads, no account, no internet needed.**
+
+## Card designs
+
+13 card faces to choose from: 3 clean drawn styles and 10 illustrated decks with painted court cards,
+each one paired with its own table cloth.
+
+<p align="center"><img src="docs/card-faces-en.jpg" width="860" alt="The 13 card face styles of Barbu: classic, four colours, large index and 10 illustrated decks such as Renaissance, Art deco, Neon and Woodblock print"></p>
+
+And 60 card backs, from vintage engravings to modern minimal patterns — or your own photo.
+
+<p align="center"><img src="docs/card-backs.jpg" width="860" alt="The 60 card backs available in Barbu"></p>
 
 ## Install
 

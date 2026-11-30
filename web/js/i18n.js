@@ -196,7 +196,7 @@
     "over.again": "Rejouer",
     "over.points": "{n} pts",
 
-    "coach.title": "Conseil",
+    "coach.title": "Conseil :",
     "coach.contract": "{contract} semble le meilleur choix avec votre jeu.",
     "coach.onlyCard": "{card} est la seule carte que vous pouvez jouer.",
     "coach.leadLow": "Entamez avec {card} : une petite carte que les autres peuvent battre.",
@@ -459,7 +459,7 @@
     "over.again": "Play again",
     "over.points": "{n} pts",
 
-    "coach.title": "Hint",
+    "coach.title": "Hint:",
     "coach.contract": "{contract} looks like the best choice with your cards.",
     "coach.onlyCard": "{card} is the only card you can play.",
     "coach.leadLow": "Lead the {card}: a low card the others can beat.",
@@ -722,7 +722,7 @@
     "over.again": "Jugar otra vez",
     "over.points": "{n} pts",
 
-    "coach.title": "Consejo",
+    "coach.title": "Consejo:",
     "coach.contract": "{contract} parece la mejor elección con tus cartas.",
     "coach.onlyCard": "{card} es la única carta que puedes jugar.",
     "coach.leadLow": "Sal con {card}: una carta baja que los demás pueden superar.",
@@ -985,7 +985,7 @@
     "over.again": "Noch einmal",
     "over.points": "{n} Pkt.",
 
-    "coach.title": "Tipp",
+    "coach.title": "Tipp:",
     "coach.contract": "{contract} scheint mit deinen Karten die beste Wahl.",
     "coach.onlyCard": "{card} ist die einzige Karte, die du spielen kannst.",
     "coach.leadLow": "Spiele {card} aus: eine niedrige Karte, die die anderen schlagen können.",
@@ -1248,7 +1248,7 @@
     "over.again": "Gioca ancora",
     "over.points": "{n} pt",
 
-    "coach.title": "Consiglio",
+    "coach.title": "Consiglio:",
     "coach.contract": "{contract} sembra la scelta migliore con le tue carte.",
     "coach.onlyCard": "{card} è l'unica carta che puoi giocare.",
     "coach.leadLow": "Apri con {card}: una carta bassa che gli altri possono battere.",

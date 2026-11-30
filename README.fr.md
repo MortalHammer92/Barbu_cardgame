@@ -67,6 +67,17 @@ Sans pub, sans compte, sans internet.
 - **Sauvegarde automatique** : fermez l'appli en pleine manche, elle reprend où vous en étiez.
 - **Sans pub, sans compte, sans internet.**
 
+## Les cartes
+
+13 faces au choix : 3 styles dessinés épurés et 10 jeux illustrés avec des figures peintes,
+chacun accompagné de son tapis assorti.
+
+<p align="center"><img src="docs/card-faces-fr.jpg" width="860" alt="Les 13 styles de cartes du Barbu : classique, quatre couleurs, grands index et 10 jeux illustrés comme Renaissance, Art déco, Néon et Estampe"></p>
+
+Et 60 dos de cartes, des gravures anciennes aux motifs modernes, ou votre propre photo.
+
+<p align="center"><img src="docs/card-backs.jpg" width="860" alt="Les 60 dos de cartes disponibles dans le Barbu"></p>
+
 ## Installer
 
 **Windows** : téléchargez [Barbu-Setup-Windows.exe](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Setup-Windows.exe)

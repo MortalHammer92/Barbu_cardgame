@@ -429,7 +429,7 @@
   function showCoach(text) {
     const box = byId("coach-box");
     if (!text) { box.hidden = true; return; }
-    box.innerHTML = `<b>${t("coach.title")} :</b> ${text}`;
+    box.innerHTML = `<b>${t("coach.title")}</b> ${text}`;
     box.hidden = false;
   }
 
