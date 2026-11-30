@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Build output (recreated by scripts/build.py or GitHub Actions)
+build/
+dist/
+*.spec
+
+# Node
+node_modules/
+
+# Operating systems and editors
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Saved games and settings never go in the repository
+data.json
+
+# Personal push script (stays on this PC)
+push_to_github.bat

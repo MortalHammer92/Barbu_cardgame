@@ -1,0 +1,23 @@
+// Texts of the installer window. English is the reference; the other languages are below.
+window.TRANSLATIONS = {
+  "Install {name}": { fr: "Installer {name}", es: "Instalar {name}", de: "{name} installieren", it: "Installa {name}" },
+  "Update {name}": { fr: "Mettre à jour {name}", es: "Actualizar {name}", de: "{name} aktualisieren", it: "Aggiorna {name}" },
+  "Version {v}": { fr: "Version {v}", es: "Versión {v}", de: "Version {v}", it: "Versione {v}" },
+  "The card game where the fewest points win": { fr: "Le jeu de cartes où le moins de points gagne", es: "El juego de cartas donde gana quien menos puntos tiene", de: "Das Kartenspiel, bei dem die wenigsten Punkte gewinnen", it: "Il gioco di carte dove vince chi ha meno punti" },
+  "Plays offline: no account, no ads": { fr: "Se joue sans internet : pas de compte, pas de pub", es: "Se juega sin internet: sin cuenta y sin anuncios", de: "Spielt offline: kein Konto, keine Werbung", it: "Si gioca offline: niente account, niente pubblicità" },
+  "A shortcut is added to the Desktop and the Start menu": { fr: "Un raccourci est créé sur le Bureau et dans le menu Démarrer", es: "Se crea un acceso directo en el Escritorio y en el menú Inicio", de: "Eine Verknüpfung wird auf dem Desktop und im Startmenü erstellt", it: "Viene creato un collegamento sul Desktop e nel menu Start" },
+  "No administrator rights needed": { fr: "Pas besoin d'être administrateur", es: "No hace falta ser administrador", de: "Keine Administratorrechte nötig", it: "Non servono i diritti di amministratore" },
+  "Cancel": { fr: "Annuler", es: "Cancelar", de: "Abbrechen", it: "Annulla" },
+  "Install": { fr: "Installer", es: "Instalar", de: "Installieren", it: "Installa" },
+  "Update": { fr: "Mettre à jour", es: "Actualizar", de: "Aktualisieren", it: "Aggiorna" },
+  "Installing {name}": { fr: "Installation de {name}", es: "Instalando {name}", de: "{name} wird installiert", it: "Installazione di {name}" },
+  "Installing… this takes a few seconds.": { fr: "Installation en cours… cela prend quelques secondes.", es: "Instalando… solo tarda unos segundos.", de: "Installation läuft… das dauert nur ein paar Sekunden.", it: "Installazione in corso… ci vogliono pochi secondi." },
+  "{name} is installed": { fr: "{name} est installé", es: "{name} está instalado", de: "{name} ist installiert", it: "{name} è installato" },
+  "To play later, double-click the {name} icon on your Desktop.": { fr: "Pour jouer plus tard, double-clique sur l'icône {name} du Bureau.", es: "Para jugar más tarde, haz doble clic en el icono de {name} del Escritorio.", de: "Um später zu spielen, doppelklicke auf das {name}-Symbol auf dem Desktop.", it: "Per giocare in seguito, fai doppio clic sull'icona di {name} sul Desktop." },
+  "You can now delete this installation file.": { fr: "Tu peux maintenant supprimer ce fichier d'installation.", es: "Ya puedes borrar este archivo de instalación.", de: "Du kannst diese Installationsdatei jetzt löschen.", it: "Ora puoi eliminare questo file di installazione." },
+  "Close": { fr: "Fermer", es: "Cerrar", de: "Schließen", it: "Chiudi" },
+  "Play {name}": { fr: "Jouer à {name}", es: "Jugar a {name}", de: "{name} spielen", it: "Gioca a {name}" },
+  "The installation couldn't be completed": { fr: "L'installation n'a pas pu se terminer", es: "No se ha podido completar la instalación", de: "Die Installation konnte nicht abgeschlossen werden", it: "Non è stato possibile completare l'installazione" },
+  "{name} is probably still open. Close it, then try again.": { fr: "{name} est sans doute encore ouvert. Ferme-le, puis réessaie.", es: "Seguramente {name} sigue abierto. Ciérralo y vuelve a intentarlo.", de: "{name} ist wahrscheinlich noch geöffnet. Schließe es und versuche es erneut.", it: "{name} è probabilmente ancora aperto. Chiudilo e riprova." },
+  "Try again": { fr: "Réessayer", es: "Reintentar", de: "Erneut versuchen", it: "Riprova" },
+};

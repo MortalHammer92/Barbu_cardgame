@@ -1,0 +1,11 @@
+{
+  "name": "barbu",
+  "version": "1.0.0",
+  "description": "Barbu, the French four-player card game, against a smart AI",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "benchmark": "node scripts/ai_benchmark.js"
+  }
+}

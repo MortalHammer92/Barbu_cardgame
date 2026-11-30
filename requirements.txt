@@ -1,0 +1,3 @@
+# Window: Edge WebView2 on Windows, WebKit (Cocoa) on macOS, Qt WebEngine (shipped) on Linux
+pywebview>=5.3; sys_platform != "linux"
+pywebview[qt]>=5.3; sys_platform == "linux"
