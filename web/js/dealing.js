@@ -23,7 +23,7 @@
   const { el, byId } = UI;
 
   const STACK = 18; // card backs drawn in the deck (enough to see it riffle, cut and thin out)
-  const THICKNESS = 0.45; // px between two cards of a pile
+  const THICKNESS = 0.3; // px between two cards of a pile
   const HUMAN_WAIT = 6000; // the table goes on by itself if the player does not click
   const FACING = [0, 90, 180, -90]; // how the deck is turned in front of each seat (degrees)
 
@@ -32,8 +32,22 @@
     return { shuffler: (announcer + 1) % 4, cutter: (announcer + 2) % 4, dealer: (announcer + 3) % 4 };
   }
 
+  // The scene can be stopped at any moment (the player leaves the table, a new game starts):
+  // every pause then fails with CANCELLED, which ends the scene quietly.
+  const CANCELLED = new Error("dealing scene stopped");
+  let sceneId = 0;
+
   function wait(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    const id = sceneId;
+    return new Promise((resolve, reject) => setTimeout(() => (id === sceneId ? resolve() : reject(CANCELLED)), ms));
+  }
+
+  /** Stops the scene in progress and takes its cards off the table. */
+  function stop() {
+    sceneId += 1;
+    for (const node of document.querySelectorAll(".deal-deck, .deal-caption, .dealt-card")) node.remove();
+    const table = byId("table");
+    if (table) table.classList.remove("dealing");
   }
 
   function tick(delayMs = 0) {
@@ -42,11 +56,11 @@
 
   // ---------------------------------------------------------------------------
   // Moving the card backs of the deck. Each one is placed with a transform:
-  // x, y in px, r a turn in degrees, tilt a 3D turn (the card seen from its edge).
+  // x, y in px and r a turn in degrees. Flat 2D moves only: 3D turns blur and stretch the backs.
   // ---------------------------------------------------------------------------
 
-  function transformOf({ x = 0, y = 0, r = 0, tilt = 0 }) {
-    return `translate(${x}px, ${y}px) rotate(${r}deg) rotateY(${tilt}deg)`;
+  function transformOf({ x = 0, y = 0, r = 0 }) {
+    return `translate(${x}px, ${y}px) rotate(${r}deg)`;
   }
 
   function moveCard(card, place, duration, delay = 0, lift = 0) {
@@ -61,9 +75,9 @@
       .finished.catch(() => {});
   }
 
-  /** Place of the card number `i` of a pile at offset (x, y), turned by r and tilted. */
-  function inPile(i, x = 0, y = 0, r = 0, tilt = 0) {
-    return { x: x - i * THICKNESS, y: y - i * THICKNESS, r, tilt };
+  /** Place of the card number `i` of a pile at offset (x, y), turned by r. */
+  function inPile(i, x = 0, y = 0, r = 0) {
+    return { x: x - i * THICKNESS, y: y - i * THICKNESS, r };
   }
 
   /** A transform centred on a point, moved by (dx, dy) and turned. */
@@ -71,33 +85,28 @@
     return `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${turn}deg) scale(${scale})`;
   }
 
-  /** The cards as one neat pile at horizontal offset `x` (a hair untidy, like real cards). */
+  /** The cards as one neat, square pile at horizontal offset `x`. */
   function stack(cards, x = 0, duration = 0) {
     return Promise.all(cards.map((card, i) => {
       card.style.zIndex = String(i);
-      const untidy = (Math.random() - 0.5) * 1.2;
-      return moveCard(card, inPile(i, x, 0, untidy), duration);
+      return moveCard(card, inPile(i, x), duration);
     }));
   }
 
   /**
-   * Riffle shuffle: the deck is split in two packets, bent apart (seen on their edge), then the
-   * cards fall alternately from the bottom of each packet onto one pile — sometimes two from the
-   * same side — and the deck is squared up with a tap.
+   * Riffle shuffle: the deck is split in two packets set side by side, then the cards slide
+   * alternately from each packet onto one pile — sometimes two from the same side — and the
+   * deck is squared up with a tap.
    */
   async function riffle(cards, width, ms) {
     const middle = Math.floor(cards.length / 2) + (Math.random() < 0.5 ? -1 : 1);
     const left = cards.slice(0, middle);
     const right = cards.slice(middle);
     await Promise.all([
-      ...left.map((card, i) => moveCard(card, inPile(i, -width * 0.6, 0, -10, 38), ms(280))),
-      ...right.map((card, i) => moveCard(card, inPile(i, width * 0.6, 0, 10, -38), ms(280))),
+      ...left.map((card, i) => moveCard(card, inPile(i, -width * 0.6, 0, -8), ms(280))),
+      ...right.map((card, i) => moveCard(card, inPile(i, width * 0.6, 0, 8), ms(280))),
     ]);
-    // Bent a little more, the thumbs ready to let go
-    await Promise.all([
-      ...left.map((card, i) => moveCard(card, inPile(i, -width * 0.52, -4, -14, 48), ms(160))),
-      ...right.map((card, i) => moveCard(card, inPile(i, width * 0.52, -4, 14, -48), ms(160))),
-    ]);
+    await wait(ms(120));
     const order = [];
     let l = 0;
     let r = 0;
@@ -105,16 +114,15 @@
       const fromLeft = r >= right.length || (l < left.length && (order.length % 2 === 0) !== (Math.random() < 0.25));
       order.push(fromLeft ? left[l++] : right[r++]);
     }
-    const step = ms(24);
+    // One card in the air at a time, so the backs never pile up in a blur
+    const step = ms(34);
     order.forEach((card, i) => {
-      card.style.zIndex = String(i);
-      moveCard(card, inPile(i), ms(140), i * step);
+      card.style.zIndex = String(100 + i);
+      moveCard(card, inPile(i), step, i * step);
       tick(i * step);
     });
-    await wait(order.length * step + ms(150));
+    await wait(order.length * step + ms(80));
     cards.splice(0, cards.length, ...order);
-    // The "bridge": the deck arches and the cards cascade flat, then a tap squares it up
-    await Promise.all(cards.map((card, i) => moveCard(card, inPile(i, 0, -6, 0, i % 2 ? 6 : -6), ms(120))));
     await stack(cards, 0, ms(110));
   }
 
@@ -266,7 +274,17 @@
    * `speed` multiplies the durations (1 = normal), `interactive` lets the player click their own steps.
    * Calls `done` when the cards have been dealt and picked up.
    */
-  async function play({ announcer, names, settings, speed = 1, interactive = true }, done) {
+  async function play(options, done) {
+    stop(); // a scene still running belongs to a table that was left
+    try {
+      await scene(options);
+      done();
+    } catch (error) {
+      if (error !== CANCELLED) throw error;
+    }
+  }
+
+  async function scene({ announcer, names, settings, speed = 1, interactive = true }) {
     const table = byId("table");
     const { shuffler, cutter, dealer } = roles(announcer);
     const ms = (value) => Math.round(value * speed);
@@ -284,13 +302,15 @@
     table.append(deck, caption);
     stack(cards);
 
-    /** The deck goes in front of a player, turned towards them. */
+    /** The deck goes in front of a player, turned towards them (the short way round). */
+    let angle = 0;
     const moveTo = (player, duration) => {
       const spot = spotOf(player, table);
+      angle += ((FACING[player] - angle) % 360 + 540) % 360 - 180;
       deck.style.transition = `left ${duration}ms ease, top ${duration}ms ease, transform ${duration}ms ease`;
       deck.style.left = `${spot.x}px`;
       deck.style.top = `${spot.y}px`;
-      deck.style.transform = `translate(-50%, -50%) rotate(${FACING[player]}deg)`;
+      deck.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
       caption.style.transition = `left ${duration}ms ease, top ${duration}ms ease`;
       caption.style.left = `${spot.x}px`;
       caption.style.top = `${spot.y}px`;
@@ -349,8 +369,7 @@
     caption.style.top = `${spot.y}px`;
     await wait(ms(700));
     caption.remove();
-    done();
   }
 
-  root.BarbuDealing = { play, roles };
+  root.BarbuDealing = { play, stop, roles };
 })(window);

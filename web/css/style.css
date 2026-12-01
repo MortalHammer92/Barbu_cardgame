@@ -285,7 +285,18 @@ button {
 
 .mini-hand { display: flex; height: calc(var(--mini-w) * 1.4); }
 .mini-hand .card { --w: var(--mini-w); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
-.mini-hand .card + .card { margin-left: calc(var(--mini-w) * -0.68); }
+.mini-hand-frame { --step: 0.32; } /* part of each card of an opponent's hand that shows */
+.mini-hand .card + .card { margin-left: calc(var(--mini-w) * (var(--step) - 1)); }
+/* The opponents' cards face them: upside down opposite, a quarter turn on the sides.
+   On the sides the frame keeps the turned size, so nothing overlaps. */
+#seat-2 .mini-hand { transform: rotate(180deg); }
+#seat-1 .mini-hand-frame, #seat-3 .mini-hand-frame {
+  position: relative;
+  width: calc(var(--mini-w) * 1.4);
+  height: max(0px, calc(var(--mini-w) * (1 + (var(--count) - 1) * var(--step))));
+}
+#seat-1 .mini-hand, #seat-3 .mini-hand { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+#seat-3 .mini-hand { transform: translate(-50%, -50%) rotate(-90deg); }
 
 /* Tricks taken: a small face-down pile with a counter */
 .pile { position: relative; width: calc(var(--mini-w) * 1.25); height: calc(var(--mini-w) * 1.6); }
@@ -1270,8 +1281,9 @@ html, body { overflow-x: hidden; }
   .switch { gap: 5px; font-size: 13px; }
   #table { margin: 4px 6px 6px; border-radius: 20px; }
   #seat-2 { top: 8px; }
-  #seat-1 { left: 10px; top: 38%; }
-  #seat-3 { right: 10px; top: 38%; }
+  #seat-1 { left: 10px; top: 12px; transform: none; align-items: flex-start; }
+  #seat-3 { right: 10px; top: 12px; transform: none; align-items: flex-end; }
+  #seat-1 .mini-hand-frame, #seat-3 .mini-hand-frame { --step: 0.2; }
   #seat-0 { left: 10px; bottom: 8px; }
   .seat { gap: 4px; }
   .player-tag { gap: 6px; padding: 3px 10px 3px 3px; font-size: 13px; }
@@ -1317,9 +1329,10 @@ html, body { overflow-x: hidden; }
   .switch-icon { display: inline; }
   #table { margin: 4px; border-radius: 22px; }
   #seat-2 { top: 10px; }
+  #seat-1 .mini-hand-frame, #seat-3 .mini-hand-frame { --step: 0.24; }
   #seat-1 { left: 8px; top: 26%; transform: none; align-items: flex-start; }
   #seat-3 { right: 8px; top: 26%; transform: none; align-items: flex-end; }
-  #seat-1 .mini-hand .card + .card, #seat-3 .mini-hand .card + .card { margin-left: calc(var(--mini-w) * -0.82); }
+
   #seat-0 { left: 8px; bottom: calc(var(--card-h) + 22px); }
   .player-tag { gap: 6px; padding: 3px 10px 3px 3px; font-size: 13px; }
   .avatar { width: 26px; height: 26px; font-size: 12px; }
@@ -1421,8 +1434,7 @@ body.zoomed .bar-text, body.zoomed #hand-info .contract-rule, body.zoomed .brand
   z-index: 6;
   cursor: pointer;
 }
-.deal-deck { perspective: 700px; transform-style: preserve-3d; }
-.deal-deck .deal-card { --w: var(--card-w); position: absolute; left: 0; top: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); backface-visibility: visible; }
+.deal-deck .deal-card { --w: var(--card-w); position: absolute; left: 0; top: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
 /* Cards dealt face down onto a pile in front of each player */
 .dealt-card { --w: var(--card-w); position: absolute; z-index: 6; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4); pointer-events: none; }
 .deal-caption {

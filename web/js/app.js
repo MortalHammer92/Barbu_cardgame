@@ -88,6 +88,10 @@
     app.sorting = null;
     app.round += 1; // callbacks of animations still running belong to the old table: ignored
     app.collecting = false;
+    // Nothing of the old table stays on screen: dealing scene, sorting panel, messages
+    root.BarbuDealing.stop();
+    byId("banner").replaceChildren();
+    UI.setStatus("");
   }
 
   /**

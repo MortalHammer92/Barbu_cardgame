@@ -158,9 +158,12 @@
         seat.replaceChildren(el("div.seat-row", {}, tag, pile));
         continue;
       }
+      // The cards face their player: turned a quarter on the sides, upside down opposite
       const miniHand = el("div.mini-hand");
       for (let i = 0; i < state.hands[player].length; i++) miniHand.append(backElement(settings));
-      seat.replaceChildren(tag, el("div.seat-row", {}, miniHand, pile));
+      const frame = el("div.mini-hand-frame", {}, miniHand);
+      frame.style.setProperty("--count", String(state.hands[player].length));
+      seat.replaceChildren(tag, el("div.seat-row", {}, frame, pile));
     }
   }
 
@@ -331,23 +334,29 @@
     if (root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
     const deck = from || centerOf(byId("center"));
     const step = 26 * speed;
-    const fly = (node, delay) => {
+    // Around the table one card at a time, like a real dealer: turn = place in the dealing order
+    const turn = (player) => (player - firstPlayer + 4) % 4;
+    // The opponents' hands are turned towards them: the flight is turned back the same way
+    const turned = (dx, dy, player) => {
+      if (player === 1) return [dy, -dx];
+      if (player === 3) return [-dy, dx];
+      if (player === 2) return [-dx, -dy];
+      return [dx, dy];
+    };
+    const fly = (node, delay, player = 0) => {
       if (!node.animate) return;
       const end = centerOf(node);
       // Thrown from the top of the deck in a light arc, turning on the way
-      const dx = deck.x - end.x;
-      const dy = deck.y - end.y;
+      const [dx, dy] = turned(deck.x - end.x, deck.y - end.y, player);
       node.animate([
         { transform: `translate(${dx}px, ${dy}px) rotate(-35deg) scale(0.55)`, opacity: 0 },
         { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 28}px) rotate(-8deg) scale(0.8)`, opacity: 1, offset: 0.55 },
         { transform: "none", opacity: 1 },
       ], { duration: 460, delay, easing: "cubic-bezier(0.25, 0.6, 0.35, 1)", fill: "backwards" });
     };
-    // Around the table one card at a time, like a real dealer: turn = place in the dealing order
-    const turn = (player) => (player - firstPlayer + 4) % 4;
     [...byId("hand").querySelectorAll(".card")].forEach((node, i) => fly(node, (i * 4 + turn(0)) * step));
     for (const player of [1, 2, 3]) {
-      [...byId(`seat-${player}`).querySelectorAll(".mini-hand .card")].forEach((node, i) => fly(node, (i * 4 + turn(player)) * step));
+      [...byId(`seat-${player}`).querySelectorAll(".mini-hand .card")].forEach((node, i) => fly(node, (i * 4 + turn(player)) * step, player));
     }
     return Math.round(52 * step + 430);
   }

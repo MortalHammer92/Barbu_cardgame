@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3
+
+- The opponents' cards face them: upside down opposite, a quarter turn on the sides.
+- Fixed: leaving the table during the dealing scene left the deck, the cards or the sorting
+  panel on screen at the next game; the deck no longer spins the long way round between players.
+- Fixed: the cards looked stretched and blurred while being shuffled; the shuffle now moves them flat.
+
 ## 1.1.2
 
 - A more realistic dealing scene, seen from above like a real table:
