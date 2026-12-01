@@ -9,15 +9,17 @@ No administrator rights are needed: everything happens in the user's profile.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 from . import APP_NAME, VERSION
 from .i18n import system_language, text
@@ -35,8 +37,8 @@ def special_folder(number: int, fallback: Path) -> Path:
         buffer = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
         if ctypes.windll.shell32.SHGetFolderPathW(None, number, None, 0, buffer) == 0:
             return Path(buffer.value)
-    except Exception:
-        pass
+    except (ImportError, AttributeError, OSError):
+        pass  # not on Windows, or the folder is not set up: use the usual place
     return fallback
 
 
@@ -127,15 +129,12 @@ def install(archive: Path, progress: Callable[[float], None] | None = None) -> P
     """Full install. Returns the path of the installed game."""
     c = paths()
     unpack(archive, c["folder"], progress)
+    # A missing shortcut or registration does not stop the game from working
     for link in (c["menu"], c["desktop"]):
-        try:
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
             create_shortcut(link, c["exe"])
-        except Exception:
-            pass  # a missing shortcut does not stop the game from working
-    try:
+    with contextlib.suppress(OSError, ImportError):
         register_in_windows(c["exe"])
-    except Exception:
-        pass
     return c["exe"]
 
 
@@ -145,18 +144,29 @@ def uninstall() -> None:
     """Removes the shortcuts, the registration and the program."""
     c = paths()
     for link in (c["desktop"], c["menu"]):
-        try:
+        with contextlib.suppress(OSError):
             link.unlink(missing_ok=True)
-        except OSError:
-            pass
-    try:
+    with contextlib.suppress(OSError, ImportError):
         import winreg
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
-    except (OSError, ImportError):
-        pass
-    # The program is running: its folder is deleted a few seconds after it closes
-    subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 4 > nul & rmdir /s /q "{c["folder"]}"',
-                     creationflags=NO_WINDOW, cwd=str(Path.home()))
+    delete_after_exit(c["folder"])
+
+
+def delete_after_exit(folder: Path) -> None:
+    """The program is running from `folder`, so Windows will not let it delete itself.
+    A small batch file waits a few seconds (until the game has closed), deletes the folder,
+    then deletes itself. Refuses any folder that is not our own install folder."""
+    if folder.name != APP_NAME or folder.parent.name != "Programs":
+        raise ValueError(f"Refusing to delete an unexpected folder: {folder}")
+    script = Path(tempfile.gettempdir()) / f"{APP_NAME}-uninstall.cmd"
+    script.write_text(
+        "@echo off\r\n"
+        "ping 127.0.0.1 -n 4 > nul\r\n"
+        f'rmdir /s /q "{folder}"\r\n'
+        'del "%~f0"\r\n',
+        encoding="utf-8",
+    )
+    subprocess.Popen(["cmd", "/c", str(script)], creationflags=NO_WINDOW, cwd=str(Path.home()))
 
 
 def message_box(message: str, question: bool = False, careful: bool = False) -> bool:
@@ -183,7 +193,7 @@ def uninstall_if_requested() -> bool:
     """Called at start-up. Returns True if the game must stop (it was asked to uninstall)."""
     if "--uninstall" not in sys.argv or sys.platform != "win32":
         return False
-    from .storage import data_folder, data_file
+    from .storage import data_file, data_folder
     language = game_language(data_file())
     if not message_box(text("uninstall?", language, name=APP_NAME), question=True):
         return True

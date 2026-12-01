@@ -7,6 +7,7 @@
 
   const Cards = root.BarbuCards;
   const Rules = root.BarbuRules;
+  const Game = root.BarbuGame;
   const Themes = root.BarbuThemes;
   const { t } = root.BarbuI18n;
 
@@ -56,6 +57,11 @@
   }
 
   /** Short readable name of a card, such as "D♥" in French or "Q♥" in English. */
+  /** The card's full name for screen readers: "queen of hearts". */
+  function cardName(card) {
+    return t("card.name", { rank: t(`rank.${Cards.rankOf(card)}`), suit: t(`suit.${Cards.suitOf(card)}`) });
+  }
+
   function cardLabel(card) {
     return rankLabel(Cards.rankOf(card)) + Cards.SUIT_SYMBOLS[Cards.suitOf(card)];
   }
@@ -110,7 +116,7 @@
     const info = byId("hand-info");
     info.replaceChildren();
     if (!state) return;
-    info.append(el("span", {}, t("top.hand", { n: Math.min(state.handIndex + 1, Rules.HANDS_PER_GAME) })));
+    info.append(el("span", {}, t("top.hand", { n: Math.min(state.handIndex + 1, Game.handsInGame(state)), total: Game.handsInGame(state) })));
     if (state.contract) {
       const name = state.contract === "domino"
         ? t("top.dominoAt", { rank: rankLabel(state.dominoStart) })
@@ -190,6 +196,9 @@
       if (node) existing.delete(card);
       else {
         node = cardElement(card);
+        node.tabIndex = 0; // playable with the keyboard (see hand-input.js)
+        node.setAttribute("role", "button");
+        node.setAttribute("aria-label", cardName(card));
         hand.append(node);
       }
       node.classList.toggle("playable", options.myTurn && options.legal.includes(card));
@@ -314,10 +323,14 @@
     });
   }
 
-  /** Dealing: the cards fly from the middle of the table to each player, one after the other. */
-  function dealAnimation() {
-    if (root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const deck = centerOf(byId("center"));
+  /**
+   * The cards fly from the deck to every player, one at a time around the table, starting
+   * with `firstPlayer`. Returns how long it takes (ms). Without options: from the middle.
+   */
+  function dealAnimation({ from = null, firstPlayer = 1, speed = 1 } = {}) {
+    if (root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
+    const deck = from || centerOf(byId("center"));
+    const step = 26 * speed;
     const fly = (node, delay) => {
       if (!node.animate) return;
       const end = centerOf(node);
@@ -327,11 +340,13 @@
         { transform: "none", opacity: 1 },
       ], { duration: 430, delay, easing: "cubic-bezier(0.22, 0.8, 0.3, 1)", fill: "backwards" });
     };
-    // Dealt around the table one card at a time, like a real dealer
-    [...byId("hand").querySelectorAll(".card")].forEach((node, i) => fly(node, i * 4 * 26));
+    // Around the table one card at a time, like a real dealer: turn = place in the dealing order
+    const turn = (player) => (player - firstPlayer + 4) % 4;
+    [...byId("hand").querySelectorAll(".card")].forEach((node, i) => fly(node, (i * 4 + turn(0)) * step));
     for (const player of [1, 2, 3]) {
-      [...byId(`seat-${player}`).querySelectorAll(".mini-hand .card")].forEach((node, i) => fly(node, (i * 4 + player) * 26));
+      [...byId(`seat-${player}`).querySelectorAll(".mini-hand .card")].forEach((node, i) => fly(node, (i * 4 + turn(player)) * step));
     }
+    return Math.round(52 * step + 430);
   }
 
   function dominoBoard(layout, startRank) {
@@ -429,7 +444,10 @@
   function showCoach(text) {
     const box = byId("coach-box");
     if (!text) { box.hidden = true; return; }
-    box.innerHTML = `<b>${t("coach.title")}</b> ${text}`;
+    // Built as text nodes, never as HTML (the advice may contain names typed by other players
+    // online); only the <b>…</b> marks of the translations become bold
+    const parts = text.split(/<b>(.*?)<\/b>/g).map((part, i) => (i % 2 ? el("b", {}, part) : part));
+    box.replaceChildren(el("b", {}, t("coach.title")), " ", ...parts);
     box.hidden = false;
   }
 
@@ -440,8 +458,11 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Side panel: scores and contracts left, play log
+  // Side panel: score sheet, contracts announced, play log
   // ---------------------------------------------------------------------------
+
+  /** Columns of the contracts table, in the order of a family score sheet. */
+  const SHEET_ORDER = ["queens", "barbu", "hearts", "tricks", "general", "domino"];
 
   /** Places of the players (equal totals share a place). */
   function places(totals) {
@@ -486,13 +507,21 @@
         el("tbody", {}, rows));
       const wrapper = el("div.marque-scroll", {}, sheet);
 
-      const left = el("div.contracts-left", {}, players.map((player) => el("div.contracts-row", {},
-        avatar(player, names),
-        el("div.chips", {}, Rules.CONTRACTS.map((contract) => {
-          const used = state.used[player].includes(contract);
-          const current = state.announcer === player && state.contract === contract && !used;
-          return el(`span.chip${used ? ".used" : ""}${current ? ".current" : ""}`, {}, t(`short.${contract}`));
-        })))));
+      // Who has announced what, like on a paper score sheet: a cross per contract played,
+      // a dot for the one being played now
+      const columns = SHEET_ORDER.filter((contract) => Game.modeOf(state).contracts.includes(contract));
+      const left = el("table.contracts-grid", {},
+        el("thead", {}, el("tr", {}, el("th", {}, ""), columns.map((contract) =>
+          el("th", { title: t(`contract.${contract}`) }, t(`abbr.${contract}`))))),
+        el("tbody", {}, players.map((player) => el("tr", {},
+          el("th", {}, avatar(player, names)),
+          columns.map((contract) => {
+            const times = state.used[player].filter((used) => used === contract).length;
+            const current = state.announcer === player && state.contract === contract &&
+              ["playing", "trickEnd"].includes(state.phase);
+            return el(`td${current ? ".current" : ""}`, { title: t(`contract.${contract}`) },
+              "x".repeat(times) + (current ? "•" : ""));
+          })))));
 
       scores.append(wrapper, el("h2", {}, t("panel.contracts")), left);
       wrapper.scrollTop = wrapper.scrollHeight;
@@ -602,308 +631,11 @@
     setTimeout(() => { sounds.done(); done(); }, order.length * stepTime + 400);
   }
 
-  // ---------------------------------------------------------------------------
-  // Score sheet: how the totals evolved, and every hand already played
-  // ---------------------------------------------------------------------------
-
-  const SVG_NS = "http://www.w3.org/2000/svg";
-
-  function svg(tag, attributes = {}, ...children) {
-    const node = document.createElementNS(SVG_NS, tag);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-    for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    return node;
-  }
-
-  /** Line chart of each player's total after every hand. */
-  function totalsChart(state, names) {
-    const width = 900;
-    const height = 280;
-    const pad = { left: 52, right: 90, top: 16, bottom: 30 };
-    const series = [0, 1, 2, 3].map((player) => {
-      let total = 0;
-      return [0, ...state.history.map((hand) => (total += hand.points[player]))];
-    });
-    const values = series.flat();
-    let low = Math.min(0, ...values);
-    let high = Math.max(10, ...values);
-    const margin = (high - low) * 0.08;
-    low -= margin;
-    high += margin;
-    const hands = Rules.HANDS_PER_GAME;
-    const x = (i) => pad.left + (i / hands) * (width - pad.left - pad.right);
-    const y = (v) => pad.top + (1 - (v - low) / (high - low)) * (height - pad.top - pad.bottom);
-
-    const chart = svg("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart" });
-    // Horizontal guides with their values
-    const step = niceStep((high - low) / 5);
-    for (let v = Math.ceil(low / step) * step; v <= high; v += step) {
-      chart.append(svg("line", { x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v), class: v === 0 ? "zero" : "guide" }));
-      chart.append(svg("text", { x: pad.left - 8, y: y(v) + 4, class: "axis", "text-anchor": "end" }, v));
-    }
-    // Hand numbers along the bottom
-    for (let i = 0; i <= hands; i += 4) {
-      chart.append(svg("text", { x: x(i), y: height - 8, class: "axis", "text-anchor": "middle" }, i));
-    }
-    // One line per player, with their name at the end
-    const ends = series.map((points) => points[points.length - 1]);
-    const labelY = spreadLabels(ends.map(y), 16);
-    series.forEach((points, player) => {
-      const color = SEAT_COLORS[player];
-      chart.append(svg("polyline", { points: points.map((v, i) => `${x(i)},${y(v)}`).join(" "), stroke: color, class: "series" }));
-      points.forEach((v, i) => { if (i > 0) chart.append(svg("circle", { cx: x(i), cy: y(v), r: 3.2, fill: color })); });
-      const lastX = x(points.length - 1);
-      chart.append(svg("text", { x: lastX + 10, y: labelY[player] + 4, fill: color, class: "label" }, `${names[player]} ${ends[player]}`));
-    });
-    return chart;
-  }
-
-  function niceStep(raw) {
-    const power = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))));
-    for (const factor of [1, 2, 2.5, 5, 10]) if (power * factor >= raw) return power * factor;
-    return power * 10;
-  }
-
-  /** Moves labels apart so that names at the end of close lines do not overlap. */
-  function spreadLabels(positions, gap) {
-    const order = positions.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value);
-    for (let i = 1; i < order.length; i++) {
-      if (order[i].value - order[i - 1].value < gap) order[i].value = order[i - 1].value + gap;
-    }
-    const result = [];
-    for (const item of order) result[item.index] = item.value;
-    return result;
-  }
-
-  function scoresheetDialog(state, names) {
-    const pointsCell = (value) => el(`td.num.points${value > 0 ? ".bad" : value < 0 ? ".good" : ""}`, {}, value > 0 ? `+${value}` : value);
-    const contractName = (hand) => (hand.contract === "domino"
-      ? t("top.dominoAt", { rank: rankLabel(hand.dominoStart) })
-      : t(`contract.${hand.contract}`));
-
-    // Which contract each player has already announced, and in which hand
-    const grid = el("table.summary-table.grid", {},
-      el("thead", {}, el("tr", {}, el("th", {}, ""), Rules.CONTRACTS.map((contract) => el("th", {}, t(`short.${contract}`))))),
-      el("tbody", {}, [0, 1, 2, 3].map((player) => el("tr", {},
-        el("td", {}, el("div.who", {}, avatar(player, names), names[player])),
-        Rules.CONTRACTS.map((contract) => {
-          const hand = state.history.find((h) => h.announcer === player && h.contract === contract);
-          return el(`td.cell${hand ? ".done" : ""}`, {}, hand ? `${t("sheet.hand")} ${hand.handIndex + 1}` : "—");
-        })))));
-
-    const history = state.history.length === 0
-      ? el("p.hint", {}, t("sheet.empty"))
-      : el("table.summary-table.history", {},
-        el("thead", {}, el("tr", {},
-          el("th", {}, "#"), el("th", {}, t("sheet.announcer")), el("th", {}, t("sheet.contract")),
-          [0, 1, 2, 3].map((player) => el("th.num", {}, names[player])))),
-        el("tbody", {}, state.history.slice().reverse().map((hand) => el("tr", {},
-          el("td", {}, hand.handIndex + 1),
-          el("td", {}, names[hand.announcer]),
-          el("td", {}, contractName(hand)),
-          hand.points.map(pointsCell)))),
-        el("tfoot", {}, el("tr", {},
-          el("td", {}, ""), el("td", {}, ""), el("td", {}, t("summary.total")),
-          state.totals.map((total) => el("td.num", {}, total)))));
-
-    const handle = openDialog([
-      el("h2", {}, t("sheet.title")),
-      el("h3.section-title", {}, t("sheet.chart")),
-      totalsChart(state, names),
-      el("h3.section-title", {}, t("sheet.contracts")),
-      grid,
-      el("h3.section-title", {}, t("sheet.history")),
-      history,
-      el("div.dialog-actions", {}, el("button.button.primary", { type: "button", onclick: () => handle.close() }, t("settings.close"))),
-    ], { wide: true, onClose: () => {} });
-    return handle;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Dialogs
-  // ---------------------------------------------------------------------------
-
-  function openDialog(content, { light = false, wide = false, onClose = null } = {}) {
-    const dialog = el(`div.dialog${wide ? ".wide" : ""}`, { role: "dialog" }, content);
-    const backdrop = el(`div.backdrop${light ? ".light" : ""}`, {}, dialog);
-    if (onClose) {
-      backdrop.addEventListener("click", (event) => { if (event.target === backdrop) close(); });
-    }
-    function close() {
-      backdrop.remove();
-      if (onClose) onClose();
-    }
-    byId("modal-root").append(backdrop);
-    return { close, dialog, remove: () => backdrop.remove() };
-  }
-
-  function closeAllDialogs() {
-    byId("modal-root").replaceChildren();
-  }
-
-  /** The rules of the game, on one page, in the player's language. */
-  function rulesDialog({ onTutorial }) {
-    const section = (key) => [el("h3.rules-heading", {}, t(`rules.${key}.title`)), el("div", { html: richText(t(`rules.${key}.body`)) })];
-    const table = el("table.summary-table.rules-table", {},
-      el("thead", {}, el("tr", {},
-        el("th", {}, t("rules.column.contract")), el("th", {}, t("rules.column.points")), el("th", {}, t("rules.column.end")))),
-      el("tbody", {}, Rules.CONTRACTS.map((contract) => el("tr", {},
-        el("td", {}, el("strong", {}, t(`contract.${contract}`))),
-        el("td", {}, t(`rule.${contract}`)),
-        el("td", {}, t(`rules.stop.${contract}`))))));
-    const handle = openDialog([
-      el("h2", {}, t("rules.title")),
-      el("div.rules", {},
-        el("div.rules-intro", { html: richText(t("rules.name")) }),
-        section("setup"),
-        section("hand"),
-        section("play"),
-        el("h3.rules-heading", {}, t("rules.contracts.title")),
-        table,
-        el("div", { html: richText(t("rules.contracts.body")) }),
-        section("domino"),
-        section("end"),
-        section("house")),
-      el("div.dialog-actions", {},
-        el("button.button", { type: "button", onclick: () => { handle.remove(); onTutorial(); } }, t("rules.openTutorial")),
-        el("button.button.primary", { type: "button", onclick: () => handle.close() }, t("settings.close"))),
-    ], { wide: true, onClose: () => {} });
-    return handle;
-  }
-
-  /** A yes/no question inside the app (browser pop-ups may be blocked). */
-  function confirmDialog(text, onYes) {
-    const handle = openDialog([
-      el("p", { style: { fontSize: "17px", margin: "4px 0 0" } }, text),
-      el("div.dialog-actions", {},
-        el("button.button", { type: "button", onclick: () => handle.close() }, t("confirm.no")),
-        el("button.button.primary", { type: "button", onclick: () => { handle.remove(); onYes(); } }, t("confirm.yes"))),
-    ], { onClose: () => {} });
-    return handle;
-  }
-
-  /** The announcer (the player) chooses a contract, then a starting rank for the domino. */
-  function contractDialog({ available, recommended, recommendedRank, onChoose }) {
-    const body = el("div");
-    const handle = openDialog(body, { light: true });
-
-    function showContracts() {
-      body.replaceChildren(
-        el("h2", {}, t("announce.title")),
-        el("p.subtitle", {}, t("announce.subtitle")),
-        el("div.contract-grid", {}, Rules.CONTRACTS.map((contract) => {
-          const free = available.includes(contract);
-          return el("button.contract-button", {
-            type: "button",
-            disabled: !free,
-            onclick: () => (contract === "domino" ? showRanks() : choose(contract, null)),
-          },
-          recommended === contract ? el("span.badge", {}, t("announce.recommended")) : null,
-          el("strong", {}, t(`contract.${contract}`)),
-          el("span", {}, free ? t(`rule.${contract}`) : t("announce.used")));
-        })));
-    }
-
-    function showRanks() {
-      body.replaceChildren(
-        el("h2", {}, t("announce.dominoTitle")),
-        el("p.subtitle", {}, t("announce.dominoHelp")),
-        el("div.rank-grid", {}, Cards.RANKS.map((rank) =>
-          el(`button.rank-button${recommendedRank === rank ? ".recommended" : ""}`, { type: "button", onclick: () => choose("domino", rank) }, rankLabel(rank)))),
-        el("div.dialog-actions", {}, el("button.button", { type: "button", onclick: showContracts }, t("announce.back"))));
-    }
-
-    function choose(contract, rank) {
-      handle.remove();
-      onChoose(contract, rank);
-    }
-
-    showContracts();
-    return handle;
-  }
-
-  /** End of a hand: tricks turned over, cards counted, points of the hand and totals. */
-  function handSummaryDialog(state, names, { isLast, onNext }) {
-    const isDomino = state.contract === "domino";
-    const rows = [0, 1, 2, 3].map((player) => {
-      const points = state.handPoints[player];
-      let detail;
-      if (isDomino) {
-        const place = state.finishOrder.indexOf(player);
-        detail = el("span", {}, t("places")[place]);
-      } else {
-        const taken = state.taken[player];
-        const tricks = taken.length / 4;
-        const counted = state.contract === "tricks" ? [] : taken.filter((card) => Rules.isPenaltyCard(state.contract, card));
-        const slam = points < 0;
-        detail = el("div.taken-cards", {},
-          counted.map((card, i) => {
-            const node = cardElement(card);
-            node.style.animationDelay = `${i * 40}ms`;
-            return node;
-          }),
-          el("span.taken-note", {}, tricks === 0 ? t("summary.none") : tricks === 1 ? t("summary.oneTrick") : t("summary.tricks", { n: tricks })),
-          slam ? el("span.slam", {}, t("summary.slam")) : null);
-      }
-      return el("tr", {},
-        el("td", {}, el("div.who", {}, avatar(player, names), names[player])),
-        el("td", {}, detail),
-        el(`td.num.points${points > 0 ? ".bad" : points < 0 ? ".good" : ""}`, {}, points > 0 ? `+${points}` : points),
-        el("td.num", {}, state.totals[player]));
-    });
-
-    const title = isDomino ? t("top.dominoAt", { rank: rankLabel(state.dominoStart) }) : t(`contract.${state.contract}`);
-    const handle = openDialog([
-      el("h2", {}, t("summary.title")),
-      el("p.subtitle", {}, isDomino ? title : `${title} — ${t("summary.reveal")}`),
-      el("table.summary-table", {},
-        el("thead", {}, el("tr", {},
-          el("th", {}, ""), el("th", {}, isDomino ? "" : t("summary.taken")),
-          el("th.num", {}, t("summary.hand")), el("th.num", {}, t("summary.total")))),
-        el("tbody", {}, rows)),
-      el("div.dialog-actions", {},
-        el("button.button.primary", { type: "button", onclick: () => { handle.remove(); onNext(); } },
-          isLast ? t("summary.final") : t("summary.next"))),
-    ], { wide: true });
-    return handle;
-  }
-
-  function gameOverDialog(state, names, ranking, { onAgain, onHome }) {
-    const winner = ranking[0];
-    const handle = openDialog([
-      el("h2", {}, t("over.title")),
-      el("p.subtitle", {}, winner === 0 ? t("over.you") : t("over.winner", { name: names[winner] })),
-      el("div.podium", {}, ranking.map((player, place) => el("div.podium-row", {},
-        el("span.place", {}, t("places")[place]),
-        avatar(player, names),
-        el("span", {}, names[player]),
-        el("strong", {}, t("over.points", { n: state.totals[player] }))))),
-      el("h3.section-title", {}, t("sheet.chart")),
-      totalsChart(state, names),
-      el("div.dialog-actions", {},
-        el("button.button", { type: "button", onclick: () => { handle.remove(); onHome(); } }, t("menu.home")),
-        el("button.button.primary", { type: "button", onclick: () => { handle.remove(); onAgain(); } }, t("over.again"))),
-    ]);
-    return handle;
-  }
-
-  function lastTrickDialog(state, names) {
-    const { plays, winner } = state.lastTrick;
-    const handle = openDialog([
-      el("h2", {}, t("top.lastTrick")),
-      el("div.last-trick", {}, plays.map((play) =>
-        el(`figure${play.player === winner ? ".winner" : ""}`, {}, cardElement(play.card), el("figcaption", {}, names[play.player])))),
-      el("div.dialog-actions", {}, el("button.button", { type: "button", onclick: () => handle.close() }, t("settings.close"))),
-    ], { onClose: () => {} });
-    return handle;
-  }
-
   root.BarbuUI = {
-    el, byId, richText, rankLabel, cardLabel, cardElement, backElement, setFaceStyle,
+    el, byId, richText, rankLabel, cardLabel, cardName, cardElement, backElement, setFaceStyle, avatar,
     renderTopbar, renderSeats, bubble, announceBanner, countHand, clearCounting, renderHand, layoutHand, setFocusedCard, handPositions,
     renderTrick, collectTrick, renderCenter, dominoBoard, dealAnimation,
     setStatus, passPanel, sortingPanel, showCoach, toast, renderPanel,
-    openDialog, closeAllDialogs, confirmDialog, rulesDialog, contractDialog, handSummaryDialog, gameOverDialog, lastTrickDialog, scoresheetDialog,
     SEAT_COLORS,
   };
 })(window);

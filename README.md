@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Play Barbu (Le Barbu, Tafferan) online or on your computer: the four-player trick-taking game where the fewest points win.</b><br>
-  Windows · macOS · Linux · plays in the browser too — Français · English · Español · Deutsch · Italiano
+  Windows · macOS · Linux · Android · plays in the browser too · online with friends — Français · English · Español · Deutsch · Italiano
 </p>
 
 <p align="center">
@@ -22,7 +22,9 @@
 <p align="center">
   <a href="https://mortalhammer92.github.io/Barbu_cardgame/"><b>Play online</b></a> ·
   <a href="../../releases/latest">Download</a> ·
+  <a href="#playing-online">Play with friends</a> ·
   <a href="#rules">Rules</a> ·
+  <a href="#play-online-with-friends">Play online with friends</a> ·
   <a href="#how-the-ai-thinks">The AI</a> ·
   <a href="README.fr.md">Lire en français</a>
 </p>
@@ -32,6 +34,7 @@
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg"><img src="https://img.shields.io/badge/Download-macOS%20(Apple%20Silicon)-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Apple Silicon"></a>
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg"><img src="https://img.shields.io/badge/Download-macOS%20(Intel)-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Intel"></a>
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz"><img src="https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux"></a>
+  <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Android.apk"><img src="https://img.shields.io/badge/Download-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android"></a>
 </p>
 
 <p align="center"><img src="docs/screenshot-en.png" width="860" alt="Barbu card game screenshot: a hand of the General contract against three AI players, with the score sheet and the coach suggesting a card"></p>
@@ -41,30 +44,43 @@ a cousin of Hearts, King and Rosbiratschka. Each hand has its own contract — n
 no queens, no king of hearts (the *barbu*, the bearded king), everything at once, or a domino —
 and every player must announce each contract once.
 
-This free, open-source app lets you **play Barbu alone against three computer players that actually think**:
-in your browser with nothing to install, or as a desktop game for **Windows, macOS and Linux**.
-No ads, no account, no internet needed.
+This free, open-source app lets you **play Barbu against three computer players that actually think**,
+or **online with family and friends** (each on their own device, with a table code):
+in your browser with nothing to install, as a desktop game for **Windows, macOS and Linux**, or on **Android**.
+No ads, no account.
 
 ## Features
 
 - **The full game**: 24 hands, 6 contracts per player, scores counted at the end of each hand
   when the tricks are turned over. A hand stops as soon as its contract is settled
   (the barbu has fallen, all the queens or all the hearts are taken).
+- **Or only the contracts you like**: only dominoes, only tricks, any mix, for 1 to 4 rounds.
+- **Online with friends**: create a table, give its code (or the link), up to 3 friends join from their
+  own phone or computer; the AI takes the empty seats. The devices connect directly to each other
+  (WebRTC): no game server, and each device only ever receives its own cards.
+- **On your phone**: a layout made for phones held sideways; install the online version from the
+  browser ("Add to Home screen", it then also plays offline) or the Android app.
 - **A smart AI**: the three opponents simulate thousands of possible deals before each card
   (see [below](#how-the-ai-thinks)). They slip under, dump their dangerous cards,
   break grand slams and choose the contract that suits their hand.
 - **Arrange your cards your way**: 1 min 30 at the start of each hand (adjustable) to drag
   your cards into any order, a quick-sort button (♦ ♣ ♥ ♠ by default), and you can keep
   rearranging during the hand. Drop a card on the table to play it.
-- **Feels like a real table**: the cards are dealt, glide onto the cloth and are swept to the winner's pile; the tricks are turned over and counted at the end of each hand; sound effects (made in code, no audio files) can be switched off.
-- **40 different opponents**, three drawn at random each game, who mix close choices so their plan is not obvious.
+- **Feels like a real table**: before each hand, the player who leads first shuffles, the next one cuts and
+  the third deals (you click when it is your turn); the cards glide onto the cloth and are swept to the winner's pile; the tricks are turned over and counted at the end of each hand; sound effects (made in code, no audio files) can be switched off.
+- **147 opponent names**, three drawn at random each game (🎲 to draw another), or type the names you want:
+  play against "Grandma" and "Uncle Tom". The AI mixes close choices so its plan is not obvious.
 - **Rules page** in the app, plus a **tutorial** with small exercises, and a **coach** that shows the best card and explains why.
-- **Live ranking** and a **score sheet**: a chart of the totals over the game, the contracts
-  each player has already announced, and every hand played.
+- **Live ranking** and a **score sheet**: a chart of the totals over the game, a grid of the contracts
+  each player has already announced (like the paper sheet), and every hand played.
+- **Game history**: every finished game is kept, with its full score sheet, your wins and your average.
 - **Make it yours**: 15 table cloths, 60 card backs, 13 card faces — 3 drawn ones and 10 illustrated decks with painted portraits (Renaissance, Art deco, Neon, Woodblock print…), each with its matching table —
   and **your own photo** on the back of the cards (the white border is kept).
 - **5 languages**, detected automatically: French, English, Spanish, German, Italian.
 - **Saved automatically**: close the app in the middle of a hand, it resumes where you left it.
+- **Keyboard and screen readers**: ← → to choose a card, Enter to play it, Escape closes any window.
+- **Easy to read**: display size 100 to 150 % for bigger cards and texts, and a layout that adapts
+  to any window, from a phone to a large screen.
 - **No ads, no account, no internet needed.**
 
 ## Card designs
@@ -88,6 +104,7 @@ Prefer not to install anything? [Play online](https://mortalhammer92.github.io/B
 | **Windows** 10/11 (64-bit) | [`Barbu-Setup-Windows.exe`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Setup-Windows.exe) | Double-click → **Install**. A *Barbu* icon appears on the Desktop and in the Start menu. No admin rights needed. |
 | **macOS** (Apple Silicon) | [`Barbu-macOS-AppleSilicon.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg) | Open it, drag **Barbu** into *Applications*. |
 | **macOS** (Intel) | [`Barbu-macOS-Intel.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg) | Same as above. |
+| **Android** 6+ | [`Barbu-Android.apk`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Android.apk) | Open it on the phone and allow the install (the app does not come from the Play Store). |
 | **Linux** (x86_64) | [`Barbu-Linux.tar.gz`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz) | Extract, then run `./Barbu/installer.sh` (no sudo). Barbu appears in your applications menu and on the Desktop. |
 
 **First launch warnings.** The game is free and not signed with a paid certificate, so the system warns you the first time:
@@ -97,6 +114,43 @@ Prefer not to install anything? [Play online](https://mortalhammer92.github.io/B
 
 **Uninstall** — Windows: *Settings → Apps → Barbu → Uninstall* (you choose whether to keep your saved game and settings).
 macOS: drag the app to the Bin. Linux: `~/.local/share/Barbu-app/installer.sh --uninstall`.
+
+## Playing online
+
+**How to play**
+
+1. One player opens **Play online → Create a table** and chooses the kind of game. A 5-letter code appears
+   (for example `K7MPX`), with a link to send.
+2. The others open **Play online → Join** and type the code, or simply open the link.
+3. Everybody appears at the table; empty seats will be played by the AI. The host clicks **Start the game**.
+
+It works between the online version, the desktop app and the Android app, on phones and computers alike.
+Each player sees the table from their own seat, with their name at the bottom.
+
+**How it works**
+
+There is no game server: GitHub Pages only serves files. The browsers talk to each other directly.
+
+```
+  Guest 1 ─┐
+  Guest 2 ─┼──── direct WebRTC link ────►  Host's browser
+  Guest 3 ─┘                               the real game, the rules, the AI
+
+  PeerJS (a free service) only helps the guests find the host from the table code.
+```
+
+- **The host's browser runs the real game**, with the same rules and the same AI as a solo game
+  ([`online.js`](web/js/online.js)). The computer players are played there too.
+- After every move, the host sends each guest **the game seen from their seat**
+  ([`seats.js`](web/js/seats.js)): the other players' cards are replaced by hidden cards, so only
+  their number is known. A player's cards never leave the host, so nobody can cheat by looking into the page.
+- **A guest's click is a request**: "play the 7♥". The host checks that it is that player's turn and that
+  the card is allowed, plays it, and everybody's screen shows the same animation.
+- **Connections** ([`net.js`](web/js/net.js)): WebRTC data channels, set up by [PeerJS](https://peerjs.com/).
+  The table code is the host's name on PeerJS; once the browsers are connected, PeerJS is no longer used.
+- **If a guest leaves**, the AI takes their seat and the game goes on. If the host leaves, the table closes.
+- **Limits**: the host must keep the game open until the end; a very locked-down network
+  (some company networks) can block direct connections.
 
 ## Rules
 
@@ -122,6 +176,27 @@ Four players, 52 cards, 13 each, play goes clockwise. **Points are bad: the fewe
 with that rank, then grows one card at a time upwards and downwards. Placing an ace lets you
 play again. A player who cannot place a card passes (with the *Pass* button, never automatically).
 
+## Play online with friends
+
+Barbu can be played by 2, 3 or 4 people, each on their own device: computers and phones mix freely,
+in the browser, the desktop app (Windows, macOS, Linux) or the Android app. The AI takes the empty seats.
+
+1. One player chooses **Play online → Create a table** and picks the kind of game (full game, or one contract only).
+2. They get a **5-letter code** (for example `K7MXQ`) and a link to send.
+3. The others choose **Play online → Join** and type the code, or simply open the link.
+4. The host can put **computer players** on free seats (*Add an AI*), or free them again for a friend.
+5. When everybody is at the table, the host starts the game: seats still free are played by the AI.
+   Each player sees themself at the bottom of the table.
+
+If a player leaves, the AI takes their seat and the game goes on. An internet connection is needed for online games only.
+
+**How it works.** GitHub Pages only serves files, so there is no game server. The browsers talk to each other
+directly ([WebRTC](https://webrtc.org/)); the free [PeerJS](https://peerjs.com/) service only introduces them
+with the table code. The host's device keeps the real game and runs the computer players; after every move it
+sends each player the game seen from their seat ([`seats.js`](web/js/seats.js)), with the other hands hidden.
+A guest's clicks are sent to the host, who checks them before playing them. No card a player should not see ever
+reaches their device, so the game cannot be cheated by looking into the page.
+
 ## How the AI thinks
 
 The computer players work in two layers ([`web/js/ai.js`](web/js/ai.js)):
@@ -129,6 +204,9 @@ The computer players work in two layers ([`web/js/ai.js`](web/js/ai.js)):
 1. **Instinct** — quick rules of thumb, like a good club player: play your highest card that
    stays under the winning one (the 8 under the 10, keeping the 2 for later), dump the most
    dangerous card when you cannot follow, lead low cards, open the domino towards your own cards.
+   It also **watches for slams**: when one player has taken every queen, heart or trick so far,
+   that player keeps going for it and the others try to stop them — take a share themselves,
+   or throw their penalty cards on someone else's trick rather than the runner's.
 2. **Look-ahead (Monte Carlo)** — the AI cannot see your cards, so it imagines many deals that
    match everything it knows: the cards already played, the suits a player has run out of,
    the domino passes. For each card it could play, it plays the rest of the hand out in every
@@ -159,8 +237,8 @@ On macOS or Linux: `pip install -r requirements-dev.txt` then `python scripts/bu
 To try the game without building: `python main.py` (after `pip install pywebview`),
 or simply open `web/index.html` in a browser.
 
-Pushing a tag `vX.Y.Z` makes GitHub Actions build the Windows installer, the two Mac disk images and
-the Linux archive, and publish them together on the Releases page.
+Pushing a tag `vX.Y.Z` makes GitHub Actions build the Windows installer, the two Mac disk images,
+the Linux archive and the Android app ([Capacitor](https://capacitorjs.com/)), and publish them together on the Releases page.
 
 ## Project
 
@@ -168,23 +246,36 @@ the Linux archive, and publish them together on the Releases page.
 web/                 the game (HTML, CSS, JavaScript — no framework, no build step)
   js/cards.js        cards, deck, shuffling
   js/rules.js        legal cards, trick winner, scores of every contract
-  js/game.js         the game state and its phases (save-friendly: plain JSON)
+  js/game.js         the game state, its phases and game modes (save-friendly: plain JSON)
   js/ai.js           the computer players
-  js/tutorial.js     lessons, exercises and the coach's explanations
-  js/i18n.js         the 5 languages
-  js/sound.js       sound effects (Web Audio)
-  js/decks.js       the 10 illustrated decks (SVG + portraits in img/faces/)
-  js/ui.js           drawing the table, the dialogs and the score sheet
-  js/app.js          the conductor: turns, timers, drag and drop, settings, saving
+  js/seats.js        online: the game seen from one seat, other hands hidden
+  js/net.js          online: browser-to-browser connections (PeerJS / WebRTC)
+  js/lobby.js        online: create or join a table with a code
+  js/app.js          the conductor: turns, timers, home screen, saving
+  js/online.js       online: the host's and the guests' side of a table
+  js/dealing.js      shuffle, cut and deal before each hand
+  js/ui.js           drawing the table: seats, hand, trick, domino, panel
+  js/dialogs.js      windows: score sheet, history, rules, contract, end of hand
+  js/hand-input.js   the hand: click, drag and drop, keyboard
+  js/new-game.js     names and kind of game; js/names.js the opponents' names
+  js/settings.js     settings window; js/photo.js the photo editor
+  js/tutorial.js     lessons and the coach's explanations; js/tutorial-screen.js their window
+  js/storage.js      saving (browser storage, or a file in the desktop app)
+  js/i18n.js         the 5 languages; js/sound.js sound effects (Web Audio)
+  js/decks.js        the 10 illustrated decks (SVG + portraits in img/faces/)
+  sw.js              offline play and install on phones (service worker)
   img/backs/         the 60 card backs
 main.py              the desktop window (pywebview)
 barbu/               desktop side: save file, Windows install and uninstall, their texts
 installer/           the Windows installer window and the Linux installer.sh
-tests/               rules, game, AI and translations (node --test), save file (pytest)
-scripts/             build, AI benchmark, logo
+tests/               rules, game, AI, online views, translations (node --test); desktop side and
+                     a real browser playing (pytest + Playwright), including an online table
+scripts/             build, Android setup, AI benchmark, logo
 ```
 
-Tests: `node --test "tests/*.test.js"` and `python -m pytest -q`.
+Tests: `node --test "tests/*.test.js"` and `python -m pytest -q`
+(the browser tests need `pip install playwright && python -m playwright install chromium`).
+Linters: `npm run lint` (ESLint) and `ruff check .` — both run on every push, with the tests on Windows, macOS and Linux.
 
 ## FAQ
 
@@ -195,7 +286,16 @@ Yes. The game is free and open source (MIT licence), with no ads, no account and
 Yes: [play Barbu in your browser](https://mortalhammer92.github.io/Barbu_cardgame/). It is the same game as the desktop version.
 
 **How many players?**
-Barbu is a four-player game. Here you play against three computer players, each with its own name and a smart AI.
+Barbu is a four-player game. Play alone against three computer players, or online with 1 to 3 friends:
+the AI fills the empty seats.
+
+**How do I play online with friends?**
+*Play online* → *Create a table*: you get a 5-letter code (and a link). Your friends choose *Join* and type it.
+When everybody is there, start the game. It works between phones, computers and the desktop app.
+
+**Is there a phone version?**
+Yes: the online version adapts to phones held sideways and can be installed from the browser menu
+(*Add to Home screen*). Android users can also install `Barbu-Android.apk` from the Releases page.
 
 **What is the "barbu"?**
 *Barbu* means "bearded" in French: it is the nickname of the king of hearts, the only king drawn with a beard.

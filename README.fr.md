@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Jouez au Barbu en ligne ou sur votre ordinateur : le jeu de plis à quatre où le moins de points gagne.</b><br>
-  Windows · macOS · Linux · jouable aussi dans le navigateur — Français · English · Español · Deutsch · Italiano
+  Windows · macOS · Linux · Android · jouable aussi dans le navigateur · en ligne entre amis — Français · English · Español · Deutsch · Italiano
 </p>
 
 <p align="center">
@@ -22,7 +22,9 @@
 <p align="center">
   <a href="https://mortalhammer92.github.io/Barbu_cardgame/"><b>Jouer en ligne</b></a> ·
   <a href="../../releases/latest">Télécharger</a> ·
+  <a href="#jouer-en-ligne">Jouer entre amis</a> ·
   <a href="#règles">Règles</a> ·
+  <a href="#jouer-en-ligne-entre-amis">Jouer en ligne</a> ·
   <a href="#comment-réfléchit-lia">L'IA</a> ·
   <a href="README.md">Read in English</a>
 </p>
@@ -32,6 +34,7 @@
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-macOS%20(Apple%20Silicon)-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Télécharger pour macOS Apple Silicon"></a>
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-macOS%20(Intel)-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Télécharger pour macOS Intel"></a>
   <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Télécharger pour Linux"></a>
+  <a href="https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Android.apk"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Télécharger pour Android"></a>
 </p>
 
 <p align="center"><img src="docs/screenshot.png" width="860" alt="Capture du jeu de cartes Barbu : une manche de Général contre trois adversaires IA, avec la feuille de marque et le coach qui conseille une carte"></p>
@@ -41,31 +44,44 @@ cousin de la Dame de pique (Hearts), du King et du Rosbiratschka. Chaque manche 
 pas de plis, pas de cœurs, pas de dames, pas de barbu (le roi de cœur), le Général ou le Domino.
 Chaque joueur doit annoncer chacun des contrats une fois.
 
-Cette application gratuite et open source permet de **jouer au Barbu seul contre trois adversaires qui réfléchissent vraiment** :
-dans le navigateur sans rien installer, ou en jeu de bureau pour **Windows, macOS et Linux**.
-Sans pub, sans compte, sans internet.
+Cette application gratuite et open source permet de **jouer au Barbu contre trois adversaires qui réfléchissent vraiment**,
+ou **en ligne en famille et entre amis** (chacun sur son appareil, avec un code de table) :
+dans le navigateur sans rien installer, en jeu de bureau pour **Windows, macOS et Linux**, ou sur **Android**.
+Sans pub, sans compte.
 
 ## Fonctionnalités
 
 - **Le jeu complet** : 24 manches, 6 contrats par joueur, points comptés à la fin de la manche
   quand les plis sont retournés. La manche s'arrête dès que le contrat est réglé
   (barbu tombé, toutes les dames ou tous les cœurs ramassés).
+- **Ou seulement les contrats de votre choix** : que des dominos, que des plis, n'importe quel mélange, sur 1 à 4 tours.
+- **En ligne entre amis** : créez une table, donnez son code (ou le lien), jusqu'à 3 amis la rejoignent depuis
+  leur téléphone ou leur ordinateur ; l'IA prend les places libres. Les appareils se connectent directement
+  (WebRTC) : pas de serveur de jeu, et chaque appareil ne reçoit que ses propres cartes.
+- **Sur téléphone** : une mise en page pour le téléphone tenu en largeur ; installez la version en ligne depuis
+  le navigateur (« Ajouter à l'écran d'accueil », elle marche alors aussi sans connexion) ou l'appli Android.
 - **Une IA solide** : avant chaque carte, les adversaires simulent des milliers de donnes possibles
   (voir [plus bas](#comment-réfléchit-lia)). Ils passent sous la carte, se défaussent des cartes
   dangereuses, cassent les grands chelems et choisissent le contrat qui va avec leur jeu.
 - **Rangez vos cartes à votre façon** : 1 min 30 au début de chaque manche (réglable) pour glisser
   vos cartes dans l'ordre que vous voulez, un bouton de tri rapide (♦ ♣ ♥ ♠ par défaut), et vous
   pouvez continuer à les déplacer pendant la manche. Lâchez une carte sur le tapis pour la jouer.
-- **Comme à une vraie table** : les cartes sont distribuées, glissent sur le tapis et rejoignent la pile du gagnant ; les plis sont retournés et comptés à la fin de chaque manche ; des sons (créés dans le code, sans fichier audio) qu'on peut couper.
-- **40 adversaires différents**, trois tirés au sort à chaque partie, qui varient leurs choix pour ne pas dévoiler leur plan.
+- **Comme à une vraie table** : avant chaque manche, celui qui entame mélange, le suivant coupe et
+  le troisième distribue (vous cliquez quand c'est votre tour) ; les cartes glissent sur le tapis et rejoignent la pile du gagnant ; les plis sont retournés et comptés à la fin de chaque manche ; des sons (créés dans le code, sans fichier audio) qu'on peut couper.
+- **147 prénoms d'adversaires**, trois tirés au sort à chaque partie (🎲 pour en tirer un autre), ou tapez ceux que vous voulez :
+  jouez contre « Mamie » et « Tonton ». L'IA varie ses choix pour ne pas dévoiler son plan.
 - **Page des règles** dans l'appli, et un **didacticiel** avec petits exercices, et un **coach** qui montre la meilleure carte et explique pourquoi.
 - **Classement en direct** et **feuille de marque** : graphique de l'évolution des scores,
-  contrats déjà annoncés par chacun, détail de toutes les manches jouées.
+  grille des contrats déjà annoncés par chacun (comme sur la feuille papier), détail de toutes les manches jouées.
+- **Historique des parties** : chaque partie terminée est gardée, avec sa feuille de marque, vos victoires et votre moyenne.
 - **Personnalisable** : 15 tapis, 60 dos de cartes, 13 faces de cartes, dont 10 jeux illustrés avec des figures peintes (Renaissance, Art déco, Néon, Estampe…), chacun avec son tapis assorti,
   et **votre propre photo** au dos des cartes (le bord blanc est conservé).
 - **5 langues**, détectées automatiquement : français, anglais, espagnol, allemand, italien.
 - **Sauvegarde automatique** : fermez l'appli en pleine manche, elle reprend où vous en étiez.
-- **Sans pub, sans compte, sans internet.**
+- **Clavier et lecteurs d'écran** : ← → pour choisir une carte, Entrée pour la jouer, Échap ferme les fenêtres.
+- **Lisible par tous** : taille d'affichage de 100 à 150 % pour des cartes et des textes plus grands, et une mise
+  en page qui s'adapte à toutes les fenêtres, du téléphone au grand écran.
+- **Sans pub, sans compte.**
 
 ## Les cartes
 
@@ -88,6 +104,7 @@ Pas envie d'installer ? [Jouez en ligne](https://mortalhammer92.github.io/Barbu_
 | **Windows** 10/11 (64 bits) | [`Barbu-Setup-Windows.exe`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Setup-Windows.exe) | Double-clic → **Installer**. Une icône *Barbu* apparaît sur le Bureau et dans le menu Démarrer. Pas besoin d'être administrateur. |
 | **macOS** (Apple Silicon) | [`Barbu-macOS-AppleSilicon.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-AppleSilicon.dmg) | Ouvrez-le, glissez **Barbu** dans *Applications*. |
 | **macOS** (Intel) | [`Barbu-macOS-Intel.dmg`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-macOS-Intel.dmg) | Comme ci-dessus. |
+| **Android** 6+ | [`Barbu-Android.apk`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Android.apk) | Ouvrez-le sur le téléphone et autorisez l'installation (l'appli ne vient pas du Play Store). |
 | **Linux** (x86_64) | [`Barbu-Linux.tar.gz`](https://github.com/MortalHammer92/Barbu_cardgame/releases/latest/download/Barbu-Linux.tar.gz) | Décompressez, puis lancez `./Barbu/installer.sh` (sans sudo). Barbu apparaît dans le menu des applications et sur le Bureau. |
 
 **Avertissements au premier lancement.** Le jeu est gratuit et n'est pas signé avec un certificat payant, le système prévient donc la première fois :
@@ -97,6 +114,43 @@ Pas envie d'installer ? [Jouez en ligne](https://mortalhammer92.github.io/Barbu_
 
 **Désinstaller** : Windows : *Paramètres → Applications → Barbu → Désinstaller* (vous choisissez de garder ou non votre partie et vos réglages).
 macOS : glissez l'appli dans la Corbeille. Linux : `~/.local/share/Barbu-app/installer.sh --uninstall`.
+
+## Jouer en ligne
+
+**Comment jouer**
+
+1. Un joueur ouvre **Jouer en ligne → Créer une table** et choisit le type de partie. Un code de 5 lettres
+   apparaît (par exemple `K7MPX`), avec un lien à envoyer.
+2. Les autres ouvrent **Jouer en ligne → Rejoindre** et tapent le code, ou ouvrent simplement le lien.
+3. Tout le monde apparaît à la table ; les places libres seront jouées par l'IA. L'hôte clique sur **Commencer la partie**.
+
+Ça marche entre la version en ligne, l'appli de bureau et l'appli Android, sur téléphone comme sur ordinateur.
+Chacun voit la table depuis sa place, avec son nom en bas.
+
+**Comment ça marche**
+
+Il n'y a pas de serveur de jeu : GitHub Pages ne fait qu'héberger des fichiers. Les navigateurs se parlent directement.
+
+```
+  Invité 1 ─┐
+  Invité 2 ─┼──── lien WebRTC direct ────►  Navigateur de l'hôte
+  Invité 3 ─┘                               la vraie partie, les règles, l'IA
+
+  PeerJS (un service gratuit) aide seulement les invités à trouver l'hôte grâce au code de la table.
+```
+
+- **Le navigateur de l'hôte fait tourner la vraie partie**, avec les mêmes règles et la même IA qu'en solo
+  ([`online.js`](web/js/online.js)). Les adversaires ordinateur sont joués chez lui aussi.
+- Après chaque coup, l'hôte envoie à chaque invité **la partie vue depuis sa place**
+  ([`seats.js`](web/js/seats.js)) : les cartes des autres sont remplacées par des cartes cachées, seul leur
+  nombre est connu. Les cartes d'un joueur ne quittent jamais l'hôte : impossible de tricher en fouillant la page.
+- **Le clic d'un invité est une demande** : « jouer le 7♥ ». L'hôte vérifie que c'est bien son tour et que la
+  carte est autorisée, la joue, et tous les écrans montrent la même animation.
+- **Les connexions** ([`net.js`](web/js/net.js)) : des canaux de données WebRTC, établis par [PeerJS](https://peerjs.com/).
+  Le code de la table est le nom de l'hôte sur PeerJS ; une fois les navigateurs reliés, PeerJS ne sert plus.
+- **Si un invité part**, l'IA prend sa place et la partie continue. Si l'hôte part, la table se ferme.
+- **Limites** : l'hôte doit garder la partie ouverte jusqu'au bout ; un réseau très verrouillé
+  (certains réseaux d'entreprise) peut bloquer les connexions directes.
 
 ## Règles
 
@@ -123,6 +177,27 @@ Quatre joueurs, 52 cartes, 13 chacun, on joue dans le sens des aiguilles d'une m
 s'ouvre avec cette valeur, puis se construit carte par carte vers le haut et vers le bas.
 Poser un as fait rejouer. Celui qui ne peut rien poser passe (avec le bouton *Passer*, jamais automatiquement).
 
+## Jouer en ligne entre amis
+
+Le Barbu se joue à 2, 3 ou 4, chacun sur son appareil : ordinateurs et téléphones se mélangent sans problème,
+dans le navigateur, l'appli de bureau (Windows, macOS, Linux) ou l'appli Android. L'IA prend les places libres.
+
+1. Un joueur choisit **Jouer en ligne → Créer une table** et le type de partie (complète, ou un seul contrat).
+2. Il obtient un **code de 5 lettres** (par exemple `K7MXQ`) et un lien à envoyer.
+3. Les autres choisissent **Jouer en ligne → Rejoindre** et tapent le code, ou ouvrent simplement le lien.
+4. L'hôte peut placer des **joueurs IA** sur les places libres (*Ajouter une IA*), ou les libérer pour un ami.
+5. Quand tout le monde est à table, l'hôte lance la partie : les places encore libres sont jouées par l'IA.
+   Chacun se voit en bas de la table.
+
+Si un joueur s'en va, l'IA prend sa place et la partie continue. Une connexion internet n'est nécessaire que pour jouer en ligne.
+
+**Comment ça marche.** GitHub Pages ne fait qu'héberger des fichiers : il n'y a pas de serveur de jeu. Les navigateurs
+se parlent directement ([WebRTC](https://webrtc.org/)) ; le service gratuit [PeerJS](https://peerjs.com/) ne fait que
+les présenter grâce au code de la table. L'appareil de l'hôte garde la vraie partie et fait jouer l'IA ; après chaque
+coup, il envoie à chacun la partie vue de sa place ([`seats.js`](web/js/seats.js)), les autres mains cachées.
+Les clics d'un invité partent chez l'hôte, qui les vérifie avant de les jouer. Aucune carte qu'un joueur ne doit pas
+voir n'arrive sur son appareil : impossible de tricher en fouillant la page.
+
 ## Comment réfléchit l'IA
 
 Les adversaires fonctionnent en deux étages ([`web/js/ai.js`](web/js/ai.js)) :
@@ -130,6 +205,9 @@ Les adversaires fonctionnent en deux étages ([`web/js/ai.js`](web/js/ai.js)) :
 1. **L'instinct** : des réflexes de bon joueur de club. Jouer la plus forte carte qui reste sous
    celle qui gagne (le 8 sous le 10, en gardant le 2 pour plus tard), se défausser de la carte la
    plus dangereuse quand on n'a plus la couleur, entamer petit, ouvrir le domino vers ses propres cartes.
+   Elle **surveille aussi les chelems** : quand un joueur a pris toutes les dames, tous les cœurs ou
+   tous les plis jusque-là, il continue sur sa lancée et les autres tentent de l'arrêter : en prendre
+   une part eux-mêmes, ou jeter leurs cartes à points sur le pli d'un autre plutôt que sur le sien.
 2. **L'anticipation (Monte Carlo)** : l'IA ne voit pas vos cartes, alors elle imagine de nombreuses
    donnes compatibles avec tout ce qu'elle sait : les cartes déjà jouées, les couleurs qu'un joueur
    n'a plus, les passes au domino. Pour chaque carte possible, elle joue la fin de la manche dans
@@ -161,7 +239,7 @@ Pour essayer sans fabriquer : `python main.py` (après `pip install pywebview`),
 ou ouvrez simplement `web/index.html` dans un navigateur.
 
 Envoyer une étiquette `vX.Y.Z` sur GitHub fait fabriquer par GitHub Actions l'installeur Windows,
-les deux images disque Mac et l'archive Linux, publiés ensemble dans les Releases.
+les deux images disque Mac, l'archive Linux et l'appli Android ([Capacitor](https://capacitorjs.com/)), publiés ensemble dans les Releases.
 
 ## Le projet
 
@@ -169,23 +247,36 @@ les deux images disque Mac et l'archive Linux, publiés ensemble dans les Releas
 web/                 le jeu (HTML, CSS, JavaScript, sans framework ni compilation)
   js/cards.js        cartes, paquet, mélange
   js/rules.js        cartes autorisées, gagnant du pli, points de chaque contrat
-  js/game.js         l'état de la partie et ses étapes (simple JSON, facile à sauvegarder)
+  js/game.js         l'état de la partie, ses étapes et ses modes (simple JSON, facile à sauvegarder)
   js/ai.js           les adversaires
-  js/tutorial.js     leçons, exercices et explications du coach
-  js/i18n.js         les 5 langues
-  js/sound.js       les sons (Web Audio)
-  js/decks.js       les 10 jeux illustrés (SVG + portraits dans img/faces/)
-  js/ui.js           dessin de la table, des fenêtres et de la feuille de marque
-  js/app.js          le chef d'orchestre : tours, minuteur, glisser-déposer, réglages, sauvegarde
+  js/seats.js        en ligne : la partie vue d'une place, les autres mains cachées
+  js/net.js          en ligne : connexions directes entre navigateurs (PeerJS / WebRTC)
+  js/lobby.js        en ligne : créer ou rejoindre une table avec un code
+  js/app.js          le chef d'orchestre : tours, minuteur, écran d'accueil, sauvegarde
+  js/online.js       en ligne : le côté de l'hôte et celui des invités
+  js/dealing.js      mélange, coupe et donne avant chaque manche
+  js/ui.js           dessin de la table : places, main, pli, domino, panneau
+  js/dialogs.js      les fenêtres : marque, historique, règles, contrat, fin de manche
+  js/hand-input.js   la main : clic, glisser-déposer, clavier
+  js/new-game.js     prénoms et type de partie ; js/names.js les prénoms des adversaires
+  js/settings.js     les paramètres ; js/photo.js l'éditeur de photo
+  js/tutorial.js     leçons et explications du coach ; js/tutorial-screen.js leur fenêtre
+  js/storage.js      sauvegarde (navigateur, ou fichier dans l'appli de bureau)
+  js/i18n.js         les 5 langues ; js/sound.js les sons (Web Audio)
+  js/decks.js        les 10 jeux illustrés (SVG + portraits dans img/faces/)
+  sw.js              jeu hors connexion et installation sur téléphone (service worker)
   img/backs/         les 60 dos de cartes
 main.py              la fenêtre de bureau (pywebview)
 barbu/               côté bureau : sauvegarde, installation et désinstallation Windows, leurs textes
 installer/           la fenêtre d'installation Windows et installer.sh pour Linux
-tests/               règles, partie, IA et traductions (node --test), sauvegarde (pytest)
-scripts/             fabrication, banc d'essai de l'IA, logo
+tests/               règles, partie, IA, vues en ligne, traductions (node --test) ; côté bureau et
+                     un vrai navigateur qui joue (pytest + Playwright), y compris une table en ligne
+scripts/             fabrication, préparation Android, banc d'essai de l'IA, logo
 ```
 
-Tests : `node --test "tests/*.test.js"` et `python -m pytest -q`.
+Tests : `node --test "tests/*.test.js"` et `python -m pytest -q`
+(les tests dans le navigateur demandent `pip install playwright && python -m playwright install chromium`).
+Linters : `npm run lint` (ESLint) et `ruff check .`, lancés à chaque envoi, avec les tests sous Windows, macOS et Linux.
 
 ## Questions fréquentes
 
@@ -196,7 +287,17 @@ Oui. Le jeu est gratuit et open source (licence MIT), sans pub, sans compte et s
 Oui : [jouez au Barbu dans le navigateur](https://mortalhammer92.github.io/Barbu_cardgame/). C'est le même jeu que la version de bureau.
 
 **Combien de joueurs ?**
-Le Barbu se joue à quatre. Ici, vous jouez contre trois adversaires ordinateur, chacun avec son nom et une IA qui réfléchit.
+Le Barbu se joue à quatre. Jouez seul contre trois adversaires ordinateur, ou en ligne avec 1 à 3 amis :
+l'IA prend les places libres.
+
+**Comment jouer en ligne avec des amis ?**
+*Jouer en ligne* → *Créer une table* : vous obtenez un code de 5 lettres (et un lien). Vos amis choisissent
+*Rejoindre* et tapent le code. Quand tout le monde est là, lancez la partie. Ça marche entre téléphones,
+ordinateurs et l'appli de bureau.
+
+**Y a-t-il une version téléphone ?**
+Oui : la version en ligne s'adapte au téléphone tenu en largeur et s'installe depuis le menu du navigateur
+(*Ajouter à l'écran d'accueil*). Sur Android, vous pouvez aussi installer `Barbu-Android.apk` depuis les Releases.
 
 **C'est quoi, le « barbu » ?**
 C'est le surnom du roi de cœur, le seul roi dessiné avec une barbe. Dans le contrat *Pas de barbu*,

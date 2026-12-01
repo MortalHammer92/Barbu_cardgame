@@ -8,9 +8,9 @@ const Game = require("../web/js/game.js");
 const AI = require("../web/js/ai.js");
 
 /** Plays a full game where everybody uses the AI (with few rollouts, to stay fast). */
-function playWholeGame(seed) {
+function playWholeGame(seed, options = {}) {
   const random = Cards.createRng(seed);
-  const state = Game.createGame({ seed });
+  const state = Game.createGame({ seed, ...options });
   while (state.phase !== "gameOver") {
     if (state.phase === "sorting") Game.startAnnouncing(state);
     else if (state.phase === "announcing") {
@@ -142,4 +142,65 @@ test("a saved game (JSON) can be resumed", () => {
   const resumed = JSON.parse(JSON.stringify(state));
   Game.playCard(resumed, Game.legalCards(resumed)[0]);
   assert.equal(resumed.trick.length, 2);
+});
+
+test("saved games: only a save from this version, in good shape, can be resumed", () => {
+  const state = Game.createGame({ seed: 4 });
+  Game.startAnnouncing(state);
+  assert.ok(Game.isResumable(JSON.parse(JSON.stringify(state))));
+  assert.equal(Game.isResumable({ ...state, version: Game.STATE_VERSION + 1 }), false);
+  assert.equal(Game.isResumable({ ...state, hands: [[1], [2]] }), false);
+  assert.equal(Game.isResumable({ ...state, phase: "dancing" }), false);
+  assert.equal(Game.isResumable(null), false);
+  assert.equal(Game.isResumable("garbage"), false);
+});
+
+test("the deal is fair: every card lands in every seat equally often", () => {
+  // 4,000 hands of 6 games: chi-square of (card, seat) counts against an even spread.
+  // 156 degrees of freedom: a fair deal stays far below 230 (p < 0.0001 to fail by chance).
+  const counts = Array.from({ length: 52 }, () => [0, 0, 0, 0]);
+  let hands = 0;
+  for (let game = 0; hands < 4000; game++) {
+    const state = Game.createGame({ seed: 1000 + game * 7 });
+    for (let hand = 0; hand < 24 && hands < 4000; hand++) {
+      if (hand > 0) {
+        state.phase = "handOver";
+        Game.nextHand(state);
+      }
+      state.hands.forEach((cards, seat) => { for (const card of cards) counts[card][seat] += 1; });
+      hands += 1;
+    }
+  }
+  const expected = hands / 4;
+  let chiSquare = 0;
+  for (const row of counts) for (const value of row) chiSquare += (value - expected) ** 2 / expected;
+  assert.ok(chiSquare < 230, `chi-square ${chiSquare.toFixed(1)} is too high for a fair deal`);
+});
+
+test("a new game gets a new random seed each time", () => {
+  const seeds = new Set(Array.from({ length: 50 }, () => Cards.randomSeed()));
+  assert.equal(seeds.size, 50);
+});
+
+test("game modes: only dominoes, 2 rounds = 8 hands, each player announces twice", () => {
+  const state = playWholeGame(77, { contracts: ["domino"], rounds: 2 });
+  assert.equal(Game.handsInGame(state), 8);
+  assert.equal(state.history.length, 8);
+  assert.ok(state.history.every((hand) => hand.contract === "domino"));
+  for (const used of state.used) assert.deepEqual(used, ["domino", "domino"]);
+  assert.equal(Game.isClassic(state), false);
+});
+
+test("game modes: the trick contracts only, once each", () => {
+  const state = playWholeGame(78, { contracts: ["queens", "tricks"] });
+  assert.equal(state.history.length, 8);
+  for (const used of state.used) assert.deepEqual(used.slice().sort(), ["queens", "tricks"]);
+});
+
+test("game modes: a game saved before modes existed is a classic game", () => {
+  const state = Game.createGame({ seed: 3 });
+  delete state.mode;
+  assert.equal(Game.handsInGame(state), 24);
+  assert.ok(Game.isClassic(state));
+  assert.ok(Game.isResumable(state));
 });

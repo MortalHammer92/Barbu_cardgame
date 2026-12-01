@@ -7,6 +7,8 @@
  *    slip under the winning card with your highest possible card (play the 8 under the 10,
  *    keep the 2 for later), dump the most dangerous card when you cannot follow, lead low cards,
  *    and in the domino open the way to your own cards rather than to the others'.
+ *    It also watches for slams: a player who has taken everything so far keeps going for it,
+ *    and the others stop them (take a share, or throw penalty cards on someone else's trick).
  *
  * 2. A look-ahead (Monte Carlo simulation) on top of it. The AI cannot see the other hands, so it
  *    imagines many possible deals that match everything it knows (cards already played, players
@@ -86,9 +88,111 @@
     }
   }
 
-  /** Instinct for trick contracts: which card to play from the legal ones. */
-  function instinctTrickCard(contract, hand, legal, trick, played) {
+  // ---------------------------------------------------------------------------
+  // Slams: one player taking everything turns the hand upside down
+  // ---------------------------------------------------------------------------
+
+  /** What a slam needs in each contract: which count of the stats must reach what. */
+  const SLAMS = {
+    tricks: { count: "tricks", all: 13 },
+    general: { count: "tricks", all: 13 }, // all the tricks = all the hearts and queens too
+    hearts: { count: "hearts", all: 13 },
+    queens: { count: "queens", all: 4 },
+  };
+
+  /** From how many units a player who has taken everything so far is seen as going for the slam. */
+  const SLAM_ALERT = { tricks: 7, general: 9, hearts: 8, queens: 2 };
+
+  /**
+   * The player who is on the way to a slam (has taken every unit so far, and enough of them),
+   * or -1. Everyone watches for this: the runner keeps taking, the others try to stop them.
+   */
+  function slamRunner(contract, stats) {
+    const slam = SLAMS[contract];
+    if (!slam || !stats) return -1;
+    const counts = stats[slam.count];
+    const takers = [0, 1, 2, 3].filter((p) => counts[p] > 0);
+    if (takers.length !== 1) return -1;
+    return counts[takers[0]] >= SLAM_ALERT[contract] ? takers[0] : -1;
+  }
+
+  /** Does `card` stop a slam if a player other than the runner wins the trick? */
+  function breaksSlam(contract, cards) {
+    if (contract === "tricks" || contract === "general") return true; // any trick counts
+    return cards.some((card) => Rules.isPenaltyCard(contract, card));
+  }
+
+  /** The runner keeps taking: play to win every trick, and never give a penalty card away. */
+  function goForSlam(contract, hand, legal, trick, played) {
+    if (trick.length === 0) {
+      // Lead the strongest card: a sure winner if possible
+      return maxBy(legal, (card) => rankOf(card) + (higherStillOut(card, hand, played) === 0 ? 20 : 0));
+    }
+    const ledSuit = suitOf(trick[0].card);
+    if (suitOf(legal[0]) === ledSuit) return maxBy(legal, rankOf);
+    // Cannot follow: keep the penalty cards (whoever wins this trick would get them)
+    const safe = legal.filter((card) => !Rules.isPenaltyCard(contract, card));
+    return minBy(safe.length > 0 ? safe : legal, rankOf);
+  }
+
+  /**
+   * Somebody else is going for the slam: take a share of it (a little cost for me,
+   * a big swing for the game) or make sure another player does. Returns null when
+   * there is nothing special to do and the usual instinct applies.
+   */
+  function blockSlam(contract, runner, hand, legal, trick, played) {
+    if (trick.length === 0) {
+      // Leading: a sure winner stops a slam of tricks right away
+      if (contract !== "tricks" && contract !== "general") return null;
+      const sure = legal.filter((card) => higherStillOut(card, hand, played) === 0);
+      return sure.length > 0 ? minBy(sure, rankOf) : null;
+    }
+    const winning = Rules.winningPlay(trick);
+    const runnerStillToPlay = !trick.some((play) => play.player === runner);
+    const ledSuit = suitOf(trick[0].card);
+    const cards = trick.map((play) => play.card);
+
+    if (suitOf(legal[0]) !== ledSuit) {
+      // Cannot follow. A penalty card thrown on another player's trick breaks the slam;
+      // thrown where the runner wins, it feeds it.
+      if (winning.player === runner || runnerStillToPlay) {
+        const safe = legal.filter((card) => !Rules.isPenaltyCard(contract, card));
+        return safe.length > 0 ? maxBy(safe, (card) => danger(contract, card, played)) : null;
+      }
+      return null;
+    }
+
+    if (winning.player !== runner) return null;
+    // The runner is winning this trick: overtake if that breaks the slam
+    const over = legal.filter((card) => rankOf(card) > rankOf(winning.card));
+    const breaking = over.filter((card) => breaksSlam(contract, cards.concat([card])));
+    return breaking.length > 0 ? minBy(breaking, rankOf) : null;
+  }
+
+  /** How many higher cards of the same suit the other players may still hold. */
+  function higherStillOut(card, hand, played) {
+    let count = 0;
+    for (let r = rankOf(card) + 1; r <= ACE; r++) {
+      const other = makeCard(suitOf(card), r);
+      if (!played[other] && !hand.includes(other)) count += 1;
+    }
+    return count;
+  }
+
+  /**
+   * Instinct for trick contracts: which card to play from the legal ones.
+   * `context` ({ me, stats }) lets it watch for slams; without it, it plays the plain rules of thumb.
+   */
+  function instinctTrickCard(contract, hand, legal, trick, played, context = null) {
     if (legal.length === 1) return legal[0];
+    if (context) {
+      const runner = slamRunner(contract, context.stats);
+      if (runner === context.me) return goForSlam(contract, hand, legal, trick, played);
+      if (runner !== -1) {
+        const block = blockSlam(contract, runner, hand, legal, trick, played);
+        if (block !== null) return block;
+      }
+    }
     if (trick.length === 0) return chooseLead(contract, hand, legal, played);
 
     const ledSuit = suitOf(trick[0].card);
@@ -217,7 +321,7 @@
     while (true) {
       const hand = hands[current];
       const legal = Rules.legalTrickCards(hand, trick, contract, tricksPlayed);
-      const card = instinctTrickCard(contract, hand, legal, trick, played);
+      const card = instinctTrickCard(contract, hand, legal, trick, played, { me: current, stats });
       hand.splice(hand.indexOf(card), 1);
       played[card] = 1;
       trick.push({ player: current, card });
@@ -301,7 +405,7 @@
     const trick = state.trick.concat([{ player: me, card }]);
     const stats = JSON.parse(JSON.stringify(state.stats));
     let tricksPlayed = state.tricksPlayed;
-    let current = Rules.nextPlayer(me);
+    const current = Rules.nextPlayer(me);
     if (trick.length === Rules.PLAYER_COUNT) {
       const winner = Rules.winningPlay(trick).player;
       Rules.addTrickToStats(stats, winner, trick.map((play) => play.card));
@@ -377,7 +481,7 @@
     if (state.contract === "domino") {
       return instinctDominoCard(state.hands[me], legal, state.layout, state.dominoStart, played);
     }
-    return instinctTrickCard(state.contract, state.hands[me], legal, state.trick, played);
+    return instinctTrickCard(state.contract, state.hands[me], legal, state.trick, played, { me, stats: state.stats });
   }
 
   // ===========================================================================
@@ -458,6 +562,6 @@
   return {
     DEFAULT_ROLLOUTS,
     chooseCard, chooseContract,
-    instinctTrickCard, instinctDominoCard, danger, imagineHands, rollout,
+    instinctTrickCard, instinctDominoCard, danger, imagineHands, rollout, slamRunner,
   };
 });

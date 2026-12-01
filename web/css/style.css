@@ -14,7 +14,9 @@
   --gold-soft: rgba(217, 178, 95, 0.35);
   --danger: #e2574c;
   --good: #57c27c;
-  --card-w: clamp(62px, 10.5vh, 112px);
+  --zoom: 1; /* display size chosen in the settings */
+  --card-base: clamp(62px, 10.5vh, 112px);
+  --card-w: calc(var(--card-base) * var(--zoom));
   --card-h: calc(var(--card-w) * 1.4);
   --mini-w: calc(var(--card-w) * 0.42);
   --radius: 12px;
@@ -47,8 +49,9 @@ button {
 
 #app {
   display: grid;
-  grid-template-rows: 54px 1fr;
+  grid-template-rows: auto 1fr;
   height: 100vh;
+  height: 100dvh;
 }
 
 /* ----------------------------------------------------------------------------
@@ -56,6 +59,7 @@ button {
    ------------------------------------------------------------------------- */
 
 #topbar {
+  min-height: 54px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -136,7 +140,7 @@ button {
 
 #board {
   display: grid;
-  grid-template-columns: 1fr 290px;
+  grid-template-columns: 1fr calc(290px * var(--zoom));
   min-height: 0;
 }
 
@@ -412,7 +416,6 @@ button {
 }
 
 .card.small { --w: calc(var(--card-w) * 0.62); }
-.card.tiny { --w: calc(var(--card-w) * 0.46); }
 
 /* ----------------------------------------------------------------------------
    The player's hand (positions are set by the script so cards can be dragged)
@@ -648,31 +651,6 @@ button {
   text-transform: uppercase;
   color: var(--muted);
 }
-
-.score-row {
-  display: grid;
-  grid-template-columns: 16px 30px 1fr auto;
-  align-items: center;
-  gap: 4px 10px;
-  padding: 10px;
-  margin-bottom: 8px;
-  border-radius: 10px;
-  background: var(--chrome-2);
-}
-.score-row.leader { box-shadow: inset 0 0 0 1px var(--gold-soft); }
-.score-row .avatar { width: 30px; height: 30px; font-size: 13px; }
-.score-row .rank { font-family: var(--card-font); font-size: 17px; color: var(--gold); text-align: center; }
-.score-row .total { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.score-row .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
-.chip {
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 11px;
-  background: #2f3542;
-  color: #d8d5ce;
-}
-.chip.used { background: transparent; color: #5b6270; text-decoration: line-through; }
-.chip.current { background: var(--gold); color: #1d1608; }
 
 #log {
   list-style: none;
@@ -921,12 +899,32 @@ select, input[type="text"] {
   place-items: center;
   background: var(--noise), radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.08), transparent 60%), var(--felt);
 }
+#home { overflow-y: auto; }
 .home-inner { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .home-logo { width: 210px; height: 210px; margin-bottom: -6px; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55)); animation: rise 0.6s ease; }
-.home-fan { position: relative; width: 300px; height: 190px; margin-bottom: 6px; }
-.home-fan .card { --w: 104px; position: absolute; left: 98px; top: 20px; transform-origin: 50% 120%; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5); }
 .home-title { margin: 0; font-family: var(--card-font); font-size: 76px; font-weight: 400; letter-spacing: 4px; color: #f5e7c4; text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6); }
 .home-subtitle { margin: 0 0 18px; color: #e0dbcf; font-size: 17px; }
+.home-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: min(860px, 94vw); }
+.home-tile {
+  display: flex; align-items: center; gap: 14px; flex: 1 1 240px; max-width: 280px; min-height: 84px;
+  padding: 14px 18px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px;
+  background: rgba(20, 23, 30, 0.82); color: var(--text); text-align: left; cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.home-tile:hover { transform: translateY(-2px); border-color: var(--gold); }
+.home-tile.primary { background: linear-gradient(160deg, #e6c26f, #c79a3e); color: #1d1608; border-color: transparent; }
+.home-tile.primary small { color: rgba(29, 22, 8, 0.75); }
+.tile-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 26px; }
+.home-tile.primary .tile-icon { background: rgba(0, 0, 0, 0.12); }
+.tile-text { display: flex; flex-direction: column; gap: 3px; }
+.tile-text strong { font-size: 17px; }
+.tile-text small { color: var(--muted); font-size: 13px; line-height: 1.3; }
+.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.home-link {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: var(--text); font-size: 14px; cursor: pointer;
+}
+.home-link:hover { border-color: var(--gold); color: var(--gold); }
 .home-languages { display: flex; gap: 8px; margin-top: 12px; }
 .home-languages button { padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(0, 0, 0, 0.3); font-size: 13px; }
 .home-languages button.current { border-color: var(--gold); color: var(--gold); }
@@ -1043,11 +1041,6 @@ select, input[type="text"] {
 .marque .hand-contract { white-space: nowrap; color: #d9d5cc; }
 .marque .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 .marque .in-progress td { color: var(--muted); font-style: italic; }
-.contracts-left { display: grid; gap: 6px; }
-.contracts-row { display: flex; align-items: center; gap: 8px; }
-.contracts-row .avatar { width: 24px; height: 24px; font-size: 11px; flex: none; }
-.contracts-row .chips { display: flex; flex-wrap: wrap; gap: 3px; }
-.contracts-row .chip { font-size: 10.5px; padding: 1px 5px; }
 #panel h2 + .contracts-left { margin-bottom: 14px; }
 
 /* ----------------------------------------------------------------------------
@@ -1204,3 +1197,236 @@ select, input[type="text"] {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* ----------------------------------------------------------------------------
+   New game window, game history
+   ------------------------------------------------------------------------- */
+
+.button.small { padding: 6px 12px; font-size: 13px; }
+.button.icon { padding: 6px 10px; font-size: 17px; line-height: 1; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#hand .card:focus-visible { outline-offset: 3px; }
+
+.new-game { display: flex; flex-direction: column; gap: 12px; width: min(560px, 88vw); }
+.new-game .field { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+.new-game .field > span, .new-game legend { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 4px; padding: 0; }
+.new-game .hint { margin: 0; }
+.text-input { width: 100%; font-size: 16px; }
+.opponent-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.opponent-field { display: flex; gap: 6px; }
+.opponent-field .text-input { min-width: 0; }
+.new-game .field > .button.small { align-self: flex-start; }
+.choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #343b48; border-radius: 10px; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--gold); background: rgba(217, 178, 95, 0.08); }
+.choice input { margin-top: 3px; accent-color: var(--gold); }
+.choice span { display: flex; flex-direction: column; gap: 2px; }
+.choice small { color: var(--muted); font-size: 13px; }
+.custom-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 4px 2px; }
+.contract-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--chrome-3); cursor: pointer; }
+.check:has(input:checked) { background: var(--gold); color: #1d1608; font-weight: 600; }
+.check input { accent-color: #1d1608; }
+.inline { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.hand-count { font-weight: 600; color: var(--gold); }
+.form-error { margin: 0; color: var(--danger); }
+.form-error:empty { display: none; }
+
+.history-scroll { max-height: 56vh; overflow: auto; }
+.summary-table.history-games td, .summary-table.history-games th { padding: 8px; }
+.summary-table.history-games tr.won td:nth-child(3) { color: var(--gold); font-weight: 700; }
+
+/* ----------------------------------------------------------------------------
+   Phones and small screens
+   ------------------------------------------------------------------------- */
+
+.bar-icon { display: none; }
+#rotate-hint { display: none; }
+
+/* Notches and rounded corners of phones */
+#app { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+
+/* Narrow screens: the score sheet stays one tap away (top bar) instead of a side panel */
+@media (max-width: 1100px) {
+  #board { grid-template-columns: 1fr; }
+  #panel { display: none; }
+}
+
+/* Short screens: phones held sideways, small laptops */
+@media (max-height: 560px) {
+  :root { --card-base: clamp(44px, 17.5vh, 82px); --mini-w: calc(var(--card-w) * 0.36); }
+  #topbar { min-height: 42px; }
+  #topbar { gap: 6px; padding: 0 8px; }
+  .brand { display: none; }
+  #hand-info { gap: 6px; font-size: 13px; }
+  #hand-info .contract-rule { display: none; }
+  #hand-info .contract-chip { padding: 3px 10px; }
+  .bar-button { padding: 5px 9px; font-size: 13px; }
+  .bar-button.round { width: 32px; height: 32px; font-size: 15px; }
+  .bar-icon { display: inline; font-size: 16px; }
+  .bar-text { display: none; }
+  .switch { gap: 5px; font-size: 13px; }
+  #table { margin: 4px 6px 6px; border-radius: 20px; }
+  #seat-2 { top: 8px; }
+  #seat-1 { left: 10px; top: 38%; }
+  #seat-3 { right: 10px; top: 38%; }
+  #seat-0 { left: 10px; bottom: 8px; }
+  .seat { gap: 4px; }
+  .player-tag { gap: 6px; padding: 3px 10px 3px 3px; font-size: 13px; }
+  .avatar { width: 26px; height: 26px; font-size: 12px; }
+  #hand { bottom: 4px; width: min(76%, calc(var(--card-w) * 10)); }
+  #hand .card.focused { --lift: -10px; }
+  #hand .card.playable.focused, #hand .card.suggested.focused { --lift: -14px; }
+  .sorting-panel { padding: 10px 14px; gap: 12px; max-width: 86vw; }
+  .sorting-panel p { display: none; }
+  .dialog { max-height: 94vh; padding: 14px 16px; border-radius: 14px; }
+  .dialog h2 { font-size: 21px; }
+  .backdrop.light { padding-top: 3vh; }
+  .button.big { padding: 9px 22px; font-size: 15px; min-width: 220px; }
+  .home-logo { width: 110px; height: 110px; }
+  .home-title { font-size: 44px; }
+  .home-subtitle { margin-bottom: 6px; }
+  .home-tile { min-height: 64px; padding: 10px 14px; }
+  #coach-box { font-size: 13px; }
+  #seat-0 { bottom: calc(var(--card-h) + 10px); }
+  #center { top: 47%; }
+  .trick-card .card { --w: calc(var(--card-w) * 0.74); }
+  #banner { bottom: calc(var(--card-h) + 14px); left: auto; right: 14px; transform: none; }
+  .domino-board { gap: 3px; padding: 6px 8px; border-radius: 10px; }
+  .domino-row { gap: 2px; }
+  .domino-suit { width: 18px; font-size: 16px; }
+  .domino-slot, .domino-slot .card { --w: calc(var(--card-w) * 0.36); }
+  .domino-slot { font-size: 10px; border-radius: 4px; }
+}
+
+/* Phones held upright: ask to turn the phone (the home screen still works upright) */
+@media (orientation: portrait) and (max-width: 700px) {
+  #rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 30px;
+    background: rgba(12, 14, 18, 0.96);
+    color: var(--text);
+    font-size: 18px;
+  }
+  .rotate-icon { font-size: 56px; animation: tilt 2.4s ease-in-out infinite; }
+  @keyframes tilt { 0%, 30% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+  .home-tile { max-width: none; flex-basis: 100%; }
+}
+
+/* ----------------------------------------------------------------------------
+   Online lobby
+   ------------------------------------------------------------------------- */
+
+.lobby { display: flex; flex-direction: column; gap: 12px; width: min(620px, 90vw); }
+.lobby .field { display: flex; flex-direction: column; gap: 6px; }
+.lobby .field > span { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.lobby-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lobby-choice { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #343b48; border-radius: 12px; background: rgba(255, 255, 255, 0.02); }
+.lobby-choice h3 { margin: 0; font-size: 16px; }
+.lobby-choice .hint { margin: 0; }
+.lobby-choice .button { margin-top: auto; }
+.code-input { text-align: center; font-size: 22px; letter-spacing: 6px; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+.table-code { display: flex; align-items: baseline; justify-content: center; gap: 14px; padding: 12px; border-radius: 12px; background: #11141a; }
+.table-code span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+.table-code strong { font-family: ui-monospace, Consolas, monospace; font-size: 34px; letter-spacing: 8px; color: var(--gold); }
+.lobby > .button.small { align-self: center; }
+.lobby-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lobby-seats li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--chrome-2); }
+.lobby-seats li.taken { border-left: 3px solid var(--gold); }
+.lobby-seats .tag { padding: 2px 8px; border-radius: 999px; background: var(--chrome-3); color: var(--muted); font-size: 12px; }
+.lobby-seats .free { color: var(--muted); font-style: italic; }
+.hint.small { font-size: 12px; margin: 0; }
+@media (max-width: 600px) { .lobby-choices { grid-template-columns: 1fr; } }
+
+/* ----------------------------------------------------------------------------
+   Display size (settings): bigger cards (--zoom in --card-w) and bigger texts.
+   Only boxes of text are zoomed, never the cards that glide across the table,
+   whose animations are computed in screen pixels.
+   ------------------------------------------------------------------------- */
+
+#topbar, .player-tag, #banner, #toasts, #coach-box, .deal-caption, .home-inner, .backdrop > .dialog {
+  zoom: var(--zoom);
+}
+#panel { zoom: var(--zoom); }
+/* The cards on the table grow less than the hand, so the four of a trick never cover the seats */
+.trick-card .card { --w: calc(var(--card-base) * min(var(--zoom), 1.15)); }
+/* Phones held sideways have little height: the cards grow only a little */
+@media (max-height: 560px) {
+  :root { --card-w: calc(var(--card-base) * min(var(--zoom), 1.1)); }
+  .trick-card .card { --w: calc(var(--card-base) * 0.74); }
+}
+.dialog { width: min(720px, calc(92vw / var(--zoom))); max-height: calc(86vh / var(--zoom)); }
+.dialog.wide { width: min(980px, calc(94vw / var(--zoom))); }
+
+/* A top bar that never overflows: icons instead of words when space is short */
+#hand-info { min-width: 0; overflow: hidden; }
+#hand-info .contract-rule { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1250px) {
+  .bar-icon { display: inline; font-size: 16px; }
+  .bar-text { display: none; }
+  #hand-info .contract-rule { display: none; }
+}
+body.zoomed .bar-icon { display: inline; font-size: 16px; }
+body.zoomed .bar-text, body.zoomed #hand-info .contract-rule, body.zoomed .brand { display: none; }
+
+/* ----------------------------------------------------------------------------
+   Shuffle, cut and deal (dealing.js)
+   ------------------------------------------------------------------------- */
+
+#table.dealing #hand .card, #table.dealing .mini-hand { visibility: hidden; }
+.deal-deck {
+  position: absolute;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  cursor: pointer;
+}
+.deal-half { position: absolute; inset: 0; transition: transform 0.28s ease; }
+.deal-half .card { --w: var(--card-w); position: absolute; left: 0; top: 0; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+.deal-half:last-child { z-index: 2; }
+.deal-deck.split .deal-half:first-child { transform: translateX(-58%) rotate(-10deg); }
+.deal-deck.split .deal-half:last-child { transform: translateX(58%) rotate(10deg); }
+.deal-deck.riffle .deal-half { animation: riffle 0.42s ease; }
+.deal-deck.riffle .deal-half:last-child { animation-delay: 0.04s; }
+@keyframes riffle { 0% { transform: translateY(0); } 40% { transform: translateY(-7px); } 100% { transform: translateY(0); } }
+.deal-deck.cut .deal-half:last-child { animation: cut 0.65s ease forwards; }
+@keyframes cut {
+  0% { transform: none; z-index: 2; }
+  45% { transform: translate(75%, -35%) rotate(8deg); z-index: 2; }
+  55% { transform: translate(75%, -10%) rotate(4deg); z-index: 0; }
+  100% { transform: none; z-index: 0; }
+}
+.deal-caption {
+  position: absolute;
+  transform: translate(-50%, calc(var(--card-h) / 2 + 12px));
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 12, 16, 0.78);
+  color: #f3ead6;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.deal-caption:empty { display: none; }
+
+/* Contracts already announced: a small grid like the family score sheet */
+.contracts-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.contracts-grid th, .contracts-grid td { border: 1px solid #333a47; text-align: center; padding: 3px 0; }
+.contracts-grid thead th { color: var(--muted); font-weight: 700; font-size: 12px; background: var(--chrome-2); }
+.contracts-grid tbody th { width: 38px; padding: 3px; }
+.contracts-grid tbody th .avatar { width: 24px; height: 24px; font-size: 11px; margin: 0 auto; }
+.contracts-grid td { font-weight: 700; color: #f0e6cf; letter-spacing: 1px; }
+.contracts-grid td.current { background: var(--gold-soft); color: var(--gold); }
+.lobby-seats .seat-action { margin-left: auto; }
+.lobby-seats li.robot { border-left-color: #6b7a99; }

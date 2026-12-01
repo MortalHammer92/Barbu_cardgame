@@ -51,7 +51,7 @@ class InstallerApi:
             self._state = {"step": "finished", "pct": 100, "error": None}
         except PermissionError:
             self._state = {"step": "error", "pct": 0, "error": "app_open"}
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - any failure is shown to the user in the installer window
             self._state = {"step": "error", "pct": 0, "error": str(error)}
 
     def state(self) -> dict:

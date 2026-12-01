@@ -27,12 +27,23 @@
   /**
    * Creates a new game. Player 0 is the human player (bottom of the screen);
    * players 1, 2 and 3 follow clockwise (left, top, right).
+   *
+   * The classic game plays the 6 contracts: every player announces each of them once (24 hands).
+   * `contracts` can keep only some of them (only dominoes, only the trick contracts…) and
+   * `rounds` repeats them: every player announces each chosen contract once per round.
    */
-  function createGame({ seed = Cards.randomSeed(), names = ["You", "West", "North", "East"], firstAnnouncer = 0 } = {}) {
+  function createGame({
+    seed = Cards.randomSeed(), names = ["You", "West", "North", "East"], firstAnnouncer = 0,
+    contracts = Rules.CONTRACTS, rounds = 1,
+  } = {}) {
+    const chosen = Rules.CONTRACTS.filter((contract) => contracts.includes(contract));
+    if (chosen.length === 0) throw new Error("A game needs at least one contract");
+    if (!Number.isInteger(rounds) || rounds < 1) throw new Error("A game needs at least one round");
     const state = {
       version: STATE_VERSION,
       seed,
       names: names.slice(),
+      mode: { contracts: chosen, rounds },
       totals: [0, 0, 0, 0],
       used: [[], [], [], []], // contracts already announced by each player
       history: [], // one entry per finished hand
@@ -78,8 +89,31 @@
     return [{ type: "announcing", player: state.announcer }];
   }
 
+  /** The game's contracts and rounds (games saved before modes existed are classic games). */
+  function modeOf(state) {
+    return state.mode || { contracts: Rules.CONTRACTS, rounds: 1 };
+  }
+
+  /** How many hands this game has: 24 for the classic game. */
+  function handsInGame(state) {
+    const mode = modeOf(state);
+    return Rules.PLAYER_COUNT * mode.contracts.length * mode.rounds;
+  }
+
+  /** Is this the classic game (all 6 contracts, once each)? */
+  function isClassic(state) {
+    return handsInGame(state) === Rules.HANDS_PER_GAME && modeOf(state).contracts.length === Rules.CONTRACTS.length;
+  }
+
+  /**
+   * Contracts the player may still announce: each chosen contract once per round.
+   * (Every player announces once every 4 hands, so a round lasts 4 × contracts hands.)
+   */
   function availableContracts(state, player = state.announcer) {
-    return Rules.CONTRACTS.filter((contract) => !state.used[player].includes(contract));
+    const mode = modeOf(state);
+    const round = Math.floor(state.handIndex / (Rules.PLAYER_COUNT * mode.contracts.length));
+    const timesUsed = (contract) => state.used[player].filter((used) => used === contract).length;
+    return mode.contracts.filter((contract) => timesUsed(contract) <= round);
   }
 
   /** The announcer chooses the contract of the hand. `dominoStart` is a rank from 2 to 14. */
@@ -227,11 +261,11 @@
     events.push({ type: "handOver", points });
   }
 
-  /** Deals the next hand, or ends the game after the 24th. */
+  /** Deals the next hand, or ends the game after the last one (the 24th in a classic game). */
   function nextHand(state) {
     expectPhase(state, "handOver");
     state.handIndex += 1;
-    if (state.handIndex >= Rules.HANDS_PER_GAME) {
+    if (state.handIndex >= handsInGame(state)) {
       state.phase = "gameOver";
       return [{ type: "gameOver", ranking: ranking(state) }];
     }
@@ -269,6 +303,23 @@
     if (state.phase !== phase) throw new Error(`Expected phase "${phase}", got "${state.phase}"`);
   }
 
+  const PHASES = ["sorting", "announcing", "playing", "trickEnd", "handOver", "gameOver"];
+
+  /**
+   * Can this saved state be resumed by this version of the game? Saves from another
+   * version, or damaged ones, are refused instead of freezing the table.
+   */
+  function isResumable(state) {
+    const fourLists = (value) => Array.isArray(value) && value.length === 4 && value.every(Array.isArray);
+    return Boolean(state) && typeof state === "object" &&
+      state.version === STATE_VERSION &&
+      PHASES.includes(state.phase) &&
+      fourLists(state.hands) && fourLists(state.used) &&
+      Array.isArray(state.totals) && state.totals.length === 4 &&
+      Number.isInteger(state.handIndex) && state.handIndex >= 0 && state.handIndex < handsInGame(state) &&
+      modeOf(state).contracts.every((contract) => Rules.CONTRACTS.includes(contract));
+  }
+
   /** Copy of a state (used by the AI to try moves without touching the real game). */
   function cloneState(state) {
     return JSON.parse(JSON.stringify(state));
@@ -278,5 +329,6 @@
     STATE_VERSION,
     createGame, announcerOf, startAnnouncing, availableContracts, announce,
     legalCards, playCard, mustPass, passTurn, collectTrick, nextHand, ranking, reorderHand, cloneState,
+    isResumable, modeOf, handsInGame, isClassic,
   };
 });

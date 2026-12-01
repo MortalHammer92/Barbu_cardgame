@@ -1,6 +1,7 @@
 /*
- * The conductor: starts games, lets the computer players think, waits for the player's
- * clicks, saves everything, and opens the settings, the tutorial and the home screen.
+ * The conductor: runs the game loop (look at the phase, then let a computer player think,
+ * wait for the player, or show what happened), starts and saves games, and opens the
+ * home screen and the windows. Online tables plug into the same loop (online.js).
  */
 (function (root) {
   "use strict";
@@ -13,111 +14,21 @@
   const Themes = root.BarbuThemes;
   const Tutorial = root.BarbuTutorial;
   const UI = root.BarbuUI;
+  const Dialogs = root.BarbuDialogs;
   const { t } = I18n;
   const { el, byId } = UI;
 
   const HUMAN = 0;
   const Sound = root.BarbuSound;
+  const storage = root.BarbuStorage;
 
-  /** The computer players of each new game are drawn from these names. */
-  const OPPONENT_NAMES = [
-    "Léa", "Marco", "Sofia", "Hugo", "Inès", "Lucas", "Chloé", "Mateo", "Elena", "Noah",
-    "Camille", "Diego", "Alice", "Jonas", "Valentina", "Arthur", "Nina", "Leon", "Clara", "Théo",
-    "Lucia", "Emma", "Paolo", "Zoé", "Hanna", "Rafael", "Manon", "Felix", "Giulia", "Jules",
-    "Amélie", "Oscar", "Carmen", "Victor", "Margaux", "Enzo", "Ingrid", "Samir", "Lina", "Gaspard",
-  ];
+  /** Pauses (ms) before a computer player moves, after a trick, after an announce, per speed. */
   const DELAYS = {
     slow: { play: 2600, trick: 2200, announce: 1800 },
     normal: { play: 1800, trick: 1600, announce: 1300 },
     fast: { play: 900, trick: 1000, announce: 800 },
+    instant: { play: 1, trick: 1, announce: 1 }, // only for the automatic interface test
   };
-  const SUIT_ORDERS = [
-    [Cards.DIAMONDS, Cards.CLUBS, Cards.HEARTS, Cards.SPADES],
-    [Cards.SPADES, Cards.HEARTS, Cards.CLUBS, Cards.DIAMONDS],
-    [Cards.HEARTS, Cards.SPADES, Cards.DIAMONDS, Cards.CLUBS],
-    [Cards.CLUBS, Cards.DIAMONDS, Cards.SPADES, Cards.HEARTS],
-  ];
-
-  // ---------------------------------------------------------------------------
-  // Saved data (browser storage; it may be unavailable, so every access is guarded)
-  // ---------------------------------------------------------------------------
-
-  /*
-   * In the desktop app, everything is kept in a file of the user's AppData folder (through the
-   * Python side, see main.py). In a browser, the browser storage is used instead.
-   * Values are read once at start-up into `cache`, so reading is always instant.
-   */
-  const storage = {
-    cache: {},
-    desktop: null, // the Python API in the desktop app
-
-    async load() {
-      // The desktop app opens the game as a local file; the online version is served over https
-      if (root.location.protocol === "file:" || /^(127\.0\.0\.1|localhost)$/.test(root.location.hostname)) {
-        this.desktop = await waitForDesktopApi();
-        if (this.desktop) {
-          try {
-            this.cache = (await this.desktop.load()) || {};
-            return;
-          } catch (error) {
-            this.desktop = null;
-          }
-        }
-      }
-      try {
-        for (let i = 0; i < root.localStorage.length; i++) {
-          const key = root.localStorage.key(i);
-          if (key.startsWith("barbu.")) this.cache[key] = root.localStorage.getItem(key);
-        }
-      } catch (error) {
-        // No storage (private browsing…): the game still works, it just forgets
-      }
-    },
-
-    read(key, fallback) {
-      try {
-        return key in this.cache ? JSON.parse(this.cache[key]) : fallback;
-      } catch (error) {
-        return fallback;
-      }
-    },
-
-    write(key, value) {
-      const text = value === null ? null : JSON.stringify(value);
-      if (text === null) delete this.cache[key];
-      else this.cache[key] = text;
-      if (this.desktop) {
-        this.desktop.save(key, text).catch(() => {});
-        return;
-      }
-      try {
-        if (text === null) root.localStorage.removeItem(key);
-        else root.localStorage.setItem(key, text);
-      } catch (error) {
-        // Storage full or unavailable: keep playing
-      }
-    },
-  };
-
-  /**
-   * pywebview announces its API with the "pywebviewready" event. The api object can exist a
-   * moment before its functions do, so we wait until load() is really there.
-   */
-  function waitForDesktopApi() {
-    const ready = () => root.pywebview && root.pywebview.api && typeof root.pywebview.api.load === "function";
-    if (ready()) return Promise.resolve(root.pywebview.api);
-    return new Promise((resolve) => {
-      const started = Date.now();
-      const finish = () => {
-        clearInterval(poll);
-        resolve(ready() ? root.pywebview.api : null);
-      };
-      root.addEventListener("pywebviewready", () => setTimeout(finish, 0), { once: true });
-      const poll = setInterval(() => {
-        if (ready() || Date.now() - started > 2500) finish();
-      }, 100);
-    });
-  }
 
   const DEFAULT_SETTINGS = {
     language: I18n.detectLanguage(),
@@ -125,12 +36,14 @@
     table: "classic",
     back: Themes.DEFAULT_BACK,
     face: "classic",
-    sortOrder: 0, // index in SUIT_ORDERS
+    sortOrder: 0, // index in Cards.SUIT_ORDERS
     descending: false,
     sortTime: 90,
     speed: "normal",
     coach: false,
     sound: true,
+    dealScene: true, // shuffle, cut and deal shown before each hand (dealing.js)
+    zoom: 1, // display size, for those who see less well
   };
 
   const app = {
@@ -142,15 +55,24 @@
     sorting: null, // countdown of the sorting time
     suggestion: null, // card suggested by the coach
     handNodes: [],
-    drag: null,
+    round: 0, // changes each time the table is left or restarted (see stillHere)
+    collecting: false, // a trick is being swept off the table
+    online: null, // online table, run by online.js (null when playing alone)
   };
+
+  // Online tables (online.js) use the game loop and the drawing functions below
+  const online = root.BarbuOnline.create(app, {
+    cancelPending, sortHumanHand, applyLook, advance, announce, playCard, passTurn, save, addLog, render,
+    showHome, presentAnnounce, presentPlay, showEvents, sweepTrick, presentCollected, waitForHuman,
+    askHumanContract, showTrickWinner, showHandSummary, showGameOver, names, renderHand, showDeal,
+  });
 
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
 
   function names() {
-    const opponents = app.state ? app.state.names.slice(1) : OPPONENT_NAMES.slice(0, 3);
+    const opponents = app.state ? app.state.names.slice(1) : root.BarbuNames.POOL.slice(0, 3);
     return [app.settings.name.trim() || t("player.you"), ...opponents];
   }
 
@@ -164,6 +86,17 @@
     app.timers.clear();
     if (app.sorting) clearInterval(app.sorting.interval);
     app.sorting = null;
+    app.round += 1; // callbacks of animations still running belong to the old table: ignored
+    app.collecting = false;
+  }
+
+  /**
+   * Wraps the callback of an animation so that it does nothing if the game was left or
+   * restarted meanwhile (otherwise an old animation could move the new game forward).
+   */
+  function stillHere(action) {
+    const round = app.round;
+    return (...args) => { if (round === app.round) action(...args); };
   }
 
   function delays() {
@@ -180,6 +113,7 @@
   }
 
   function save() {
+    if (online.isGuest()) return; // a guest only holds a view of the host's game
     storage.write("barbu.game", app.state && app.state.phase !== "gameOver"
       ? { state: app.state, practice: app.practice, log: app.log.slice(0, 30) }
       : null);
@@ -195,13 +129,20 @@
     if (app.log.length > 60) app.log.length = 60;
   }
 
+  /** The player's hand in a new order (sorted, or a card dragged to a new place). */
+  function setHandOrder(order) {
+    Game.reorderHand(app.state, HUMAN, order);
+    if (online.isGuest()) online.sendToHost({ type: "reorder", order });
+    save();
+  }
+
   function sortHumanHand() {
-    const order = SUIT_ORDERS[app.settings.sortOrder] || SUIT_ORDERS[0];
+    const order = Cards.SUIT_ORDERS[app.settings.sortOrder] || Cards.SUIT_ORDERS[0];
     let sorted = Cards.sortCards(app.state.hands[HUMAN], order);
     if (app.settings.descending) {
       sorted = order.flatMap((suit) => sorted.filter((card) => Cards.suitOf(card) === suit).reverse());
     }
-    Game.reorderHand(app.state, HUMAN, sorted);
+    setHandOrder(sorted);
   }
 
   // ---------------------------------------------------------------------------
@@ -209,14 +150,20 @@
   // ---------------------------------------------------------------------------
 
   function applyLook() {
+    document.documentElement.style.setProperty("--zoom", String(app.settings.zoom || 1));
     const body = document.body;
     if (!Themes.FACES.includes(app.settings.face)) app.settings.face = "classic";
     if (!Themes.TABLES.includes(app.settings.table)) app.settings.table = "classic";
     const deck = Themes.deckOf(app.settings.face);
     body.className = `table-${app.settings.table} face-${deck ? "deck" : app.settings.face}`;
+    body.classList.toggle("zoomed", (app.settings.zoom || 1) > 1.1);
     UI.setFaceStyle(app.settings.face);
     I18n.setLanguage(app.settings.language);
     for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll("[data-i18n-label]")) {
+      node.setAttribute("aria-label", t(node.dataset.i18nLabel));
+      node.title = t(node.dataset.i18nLabel);
+    }
     byId("coach-toggle").checked = coachOn();
     Sound.setEnabled(app.settings.sound);
     byId("btn-sound").textContent = app.settings.sound ? "🔊" : "🔇";
@@ -261,8 +208,12 @@
 
     switch (state.phase) {
       case "sorting": return startSorting();
-      case "announcing": return state.announcer === HUMAN ? askHumanContract() : computerAnnounces();
-      case "playing": return state.current === HUMAN ? waitForHuman() : computerPlays();
+      case "announcing":
+        if (state.announcer === HUMAN) return askHumanContract();
+        return online.remoteSeat(state.announcer) ? waitForRemote(state.announcer) : computerAnnounces();
+      case "playing":
+        if (state.current === HUMAN) return waitForHuman();
+        return online.remoteSeat(state.current) ? waitForRemote(state.current) : computerPlays();
       case "trickEnd": return finishTrick();
       case "handOver": return showHandSummary();
       case "gameOver": return showGameOver();
@@ -271,11 +222,34 @@
   }
 
   /** Beginning of a hand: time for the player to arrange the cards. */
+  /** How long the dealing scene lasts compared to normal, for each speed setting. */
+  const DEAL_SPEED = { slow: 1.3, normal: 1, fast: 0.65, instant: 0 };
+
+  /** The new cards arrive: shuffled, cut and dealt in front of everybody (or simply dealt). */
+  function showDeal(then) {
+    const speed = DEAL_SPEED[app.settings.speed] ?? 1;
+    if (!app.settings.dealScene || speed === 0) {
+      UI.dealAnimation();
+      for (let card = 0; card < 52; card++) Sound.cardDealt(0.38 + card * 0.026);
+      then();
+      return;
+    }
+    // Online, nobody waits for a click: the scene plays by itself on every screen
+    root.BarbuDealing.play({
+      announcer: app.state.announcer, names: names(), settings: app.settings, speed, interactive: !app.online,
+    }, stillHere(then));
+  }
+
   function startSorting() {
     byId("hand").replaceChildren(); // new cards: dealt, not slid from the previous hand
     render();
-    UI.dealAnimation();
-    for (let card = 0; card < 52; card++) Sound.cardDealt(0.38 + card * 0.026);
+    online.share({ kind: "sorting", sortTime: app.settings.sortTime });
+    for (const seat of online.remoteSeats()) seat.ready = false;
+    showDeal(startSortingTime);
+  }
+
+  /** Time for the player to arrange their cards; online, the hand starts when everybody is ready. */
+  function startSortingTime() {
     const total = app.settings.sortTime;
     const endsAt = Date.now() + total * 1000;
     const finish = () => {
@@ -283,21 +257,35 @@
       clearInterval(app.sorting.interval);
       app.sorting = null;
       UI.setStatus("");
-      addLog(`— ${t("top.hand", { n: app.state.handIndex + 1 })} —`);
+      addLog(`— ${t("top.hand", { n: app.state.handIndex + 1, total: Game.handsInGame(app.state) })} —`);
       Game.startAnnouncing(app.state);
+      online.share({ kind: "announcing" });
       advance();
+    };
+    // Online, the hand starts when everybody is ready (or when the time is up)
+    const readyOrTimeUp = (timeUp) => {
+      if (!app.sorting) return;
+      const waiting = online.remoteSeats().filter((seat) => !seat.ready);
+      if (timeUp || (app.sorting.ready && waiting.length === 0)) finish();
+      else if (app.sorting.ready) UI.setStatus(t("online.waitingReady", { names: waiting.map((seat) => seat.name).join(", ") }));
     };
     const update = UI.sortingPanel({
       secondsLeft: total,
       totalSeconds: total,
-      onSort: () => { sortHumanHand(); save(); renderHand(); },
-      onReady: finish,
+      onSort: () => { sortHumanHand(); renderHand(); },
+      onReady: () => {
+        app.sorting.ready = true;
+        byId("banner").replaceChildren();
+        readyOrTimeUp(false);
+      },
     });
     app.sorting = {
+      ready: false,
+      check: () => readyOrTimeUp(false),
       interval: setInterval(() => {
         const left = (endsAt - Date.now()) / 1000;
-        update(left);
-        if (left <= 0) finish();
+        if (app.sorting && !app.sorting.ready) update(left);
+        if (left <= 0) readyOrTimeUp(true);
       }, 250),
     };
   }
@@ -312,7 +300,7 @@
       recommended = choice.contract;
       recommendedRank = choice.dominoBestStart;
     }
-    UI.contractDialog({
+    Dialogs.contractDialog({
       available: Game.availableContracts(app.state),
       recommended,
       recommendedRank,
@@ -331,7 +319,14 @@
   }
 
   function announce(contract, rank) {
+    if (online.isGuest()) return online.sendToHost({ type: "announce", contract, rank });
     const events = Game.announce(app.state, contract, rank);
+    online.share({ kind: "announced", contract, rank, events });
+    return presentAnnounce(contract, rank, events, advance);
+  }
+
+  /** The announce, big in the middle of the table, then the game goes on with `then`. */
+  function presentAnnounce(contract, rank, events, then) {
     const announcer = app.state.announcer;
     const name = names()[announcer];
     const label = contract === "domino" ? t("top.dominoAt", { rank: UI.rankLabel(rank) }) : t(`contract.${contract}`);
@@ -344,10 +339,28 @@
       rule: t(`rule.${contract}`),
       who: announcer === HUMAN ? t("announce.byYou") : t("announce.by", { name }),
       duration: delays().announce + 600,
-    }, () => {
+    }, stillHere(() => {
       showEvents(events);
-      advance();
-    });
+      then();
+    }));
+  }
+
+  /** A player of another browser must play: their move will come through the connection. */
+  function waitForRemote(player) {
+    render();
+    const name = names()[player];
+    UI.setStatus(app.state.phase === "announcing" ? t("announce.thinking", { name }) : t("turn.waiting", { name }));
+  }
+
+  /** Domino: the player whose turn it is cannot place anything and passes. */
+  function passTurn() {
+    if (online.isGuest()) return online.sendToHost({ type: "pass" });
+    const events = Game.passTurn(app.state);
+    online.share({ kind: "passed", events });
+    UI.setStatus("");
+    showEvents(events);
+    render();
+    return advance();
   }
 
   function waitForHuman() {
@@ -357,12 +370,7 @@
     if (Game.mustPass(state)) {
       render();
       Sound.yourTurn();
-      UI.passPanel(t("turn.mustPass"), t("action.pass"), () => {
-        UI.setStatus("");
-        showEvents(Game.passTurn(app.state));
-        render();
-        advance();
-      });
+      UI.passPanel(t("turn.mustPass"), t("action.pass"), passTurn);
       return;
     }
     if (state.contract === "domino") UI.setStatus(t("turn.domino"));
@@ -395,11 +403,10 @@
     render();
     UI.setStatus(t("turn.waiting", { name: names()[player] }));
     later(thinkingTime(), () => {
+      // Someone else already moved the game on (should not happen): do not play twice
+      if (app.state.phase !== "playing" || app.state.current !== player) return;
       if (Game.mustPass(app.state)) {
-        showEvents(Game.passTurn(app.state));
-        UI.setStatus("");
-        render();
-        advance();
+        passTurn();
         return;
       }
       const card = AI.chooseCard(app.state);
@@ -408,39 +415,61 @@
   }
 
   function playCard(card, origin = null) {
+    if (online.isGuest()) return online.sendToHost({ type: "play", card });
     const player = app.state.current;
     const before = app.state.trick.length;
     const events = Game.playCard(app.state, card);
+    online.share({ kind: "played", player, card, before, events });
+    presentPlay(player, card, before, origin, events);
+    return advance();
+  }
+
+  /** The card glides from where it was (the player's hand, or the opponent's seat) to the table. */
+  function presentPlay(player, card, before, origin, events) {
     Sound.cardPlayed();
     UI.showCoach(null);
     UI.setStatus("");
-    // The card glides from where it was: the player's hand, or the opponent's seat
     render({ animateFrom: before, freshCard: card, player, origin });
     showEvents(events);
-    advance();
   }
 
   /** Four cards are on the table: show the winner, then slide the trick to their pile. */
   function finishTrick() {
+    if (app.collecting) return; // already being collected
+    app.collecting = true;
     const winner = Rules.winningPlay(app.state.trick).player;
-    const trickText = winner === HUMAN ? t("event.youTrick") : t("event.trick", { name: names()[winner] });
-    UI.setStatus(trickText);
-    render({ winner, animateFrom: app.state.trick.length });
+    showTrickWinner(winner);
     later(delays().trick, () => {
-      Sound.trickCollected();
-      UI.collectTrick(winner, () => later(0, () => {
+      online.share({ kind: "collecting", winner });
+      sweepTrick(winner, () => later(0, () => {
+        app.collecting = false;
         const events = Game.collectTrick(app.state);
-        addLog(trickText);
-        if (app.state.phase === "handOver" && app.state.tricksPlayed < 13) {
-          UI.toast(t("event.stopped"), "gold");
-          addLog(t("event.stopped"));
-        }
-        showEvents(events);
-        UI.setStatus("");
-        render();
+        online.share({ kind: "collected", winner, events });
+        presentCollected(winner, events);
         advance();
       }));
     });
+  }
+
+  function showTrickWinner(winner) {
+    UI.setStatus(winner === HUMAN ? t("event.youTrick") : t("event.trick", { name: names()[winner] }));
+    render({ winner, animateFrom: app.state.trick.length });
+  }
+
+  function sweepTrick(winner, done) {
+    Sound.trickCollected();
+    UI.collectTrick(winner, stillHere(done));
+  }
+
+  function presentCollected(winner, events) {
+    addLog(winner === HUMAN ? t("event.youTrick") : t("event.trick", { name: names()[winner] }));
+    if (app.state.phase === "handOver" && app.state.tricksPlayed < 13) {
+      UI.toast(t("event.stopped"), "gold");
+      addLog(t("event.stopped"));
+    }
+    showEvents(events);
+    UI.setStatus("");
+    render();
   }
 
   function showEvents(events) {
@@ -466,15 +495,18 @@
   function showHandSummary() {
     render();
     UI.setStatus("");
-    UI.countHand(app.state, names(), { tick: Sound.tick, done: Sound.counted }, () => later(900, openHandSummary));
+    UI.countHand(app.state, names(), { tick: Sound.tick, done: Sound.counted }, stillHere(() => later(900, openHandSummary)));
   }
 
   function openHandSummary() {
     UI.clearCounting();
-    const isLast = app.state.handIndex === Rules.HANDS_PER_GAME - 1;
-    UI.handSummaryDialog(app.state, names(), {
+    const isLast = app.state.handIndex === Game.handsInGame(app.state) - 1;
+    Dialogs.handSummaryDialog(app.state, names(), {
       isLast,
+      // Online, the host deals the next hand; the guests' window closes when it arrives
+      waiting: online.isGuest() ? t("online.waitingHost") : null,
       onNext: () => {
+        if (online.isGuest()) return;
         Game.nextHand(app.state);
         if (app.state.phase !== "gameOver") sortHumanHand();
         advance();
@@ -482,22 +514,55 @@
     });
   }
 
+  /** Finished games are kept (the 100 most recent) so their score sheets can be seen again. */
+  const HISTORY_SIZE = 100;
+
+  function recordFinishedGame() {
+    const state = app.state;
+    if (state.recorded) return;
+    state.recorded = true;
+    const entry = {
+      date: new Date().toISOString(),
+      names: names(),
+      mode: Game.modeOf(state),
+      totals: state.totals,
+      history: state.history,
+      practice: app.practice,
+    };
+    storage.write("barbu.history", [entry, ...readHistory()].slice(0, HISTORY_SIZE));
+  }
+
+  function readHistory() {
+    const entries = storage.read("barbu.history", []);
+    return Array.isArray(entries) ? entries.filter((entry) => entry && Array.isArray(entry.totals)) : [];
+  }
+
+  function openHistory() {
+    Dialogs.historyDialog(readHistory(), {
+      onView: (entry) => Dialogs.scoresheetDialog(entry, entry.names),
+      onClear: () => storage.write("barbu.history", []),
+    });
+  }
+
   function showGameOver() {
+    online.share({ kind: "gameOver" });
+    recordFinishedGame();
     save();
     render();
     Sound.gameOver(Game.ranking(app.state)[0] === HUMAN);
-    UI.gameOverDialog(app.state, names(), Game.ranking(app.state), {
-      onAgain: () => startGame(app.practice),
+    Dialogs.gameOverDialog(app.state, names(), Game.ranking(app.state), {
+      onAgain: app.online ? null : () => startGame(app.practice), // online: a new table from the lobby
       onHome: showHome,
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Clicking and dragging the cards of the hand
+  // Playing a card from the hand (clicks and drags: see hand-input.js)
   // ---------------------------------------------------------------------------
 
   function tryToPlay(card, node, origin = null) {
     const state = app.state;
+    if (online.isGuest() && app.online.waiting) return false;
     if (!state || state.phase !== "playing" || state.current !== HUMAN) {
       if (state && state.phase === "playing") UI.toast(t("illegal.wait"), "warn");
       return false;
@@ -524,117 +589,123 @@
     return true;
   }
 
-  function onPointerDown(event) {
-    const node = event.target.closest("#hand .card");
-    if (!node || event.button > 0) return;
-    const hand = byId("hand").getBoundingClientRect();
-    app.drag = {
-      node,
-      card: Number(node.dataset.card),
-      startX: event.clientX,
-      startY: event.clientY,
-      offsetX: event.clientX - node.getBoundingClientRect().left,
-      handLeft: hand.left,
-      handTop: hand.top,
-      moving: false,
-      index: -1,
-    };
-    node.setPointerCapture(event.pointerId);
-  }
-
-  function onPointerMove(event) {
-    const drag = app.drag;
-    if (!drag) return;
-    if (!drag.moving) {
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
-      drag.moving = true;
-      drag.node.classList.add("dragging");
-    }
-    const x = event.clientX - drag.handLeft - drag.offsetX;
-    drag.node.style.left = `${x}px`;
-    drag.node.style.bottom = `${Math.max(0, drag.startY - event.clientY)}px`;
-
-    // Where would the card land? Make room for it among the others.
-    const others = app.handNodes.filter((node) => node !== drag.node);
-    const width = drag.node.getBoundingClientRect().width;
-    const positions = UI.handPositions(others.length + 1, byId("hand").clientWidth, width);
-    let index = positions.findIndex((left) => x < left);
-    index = index === -1 ? others.length : Math.max(0, index - (x - positions[Math.max(0, index - 1)] < width / 2 ? 1 : 0));
-    drag.index = Math.min(index, others.length);
-    UI.layoutHand(others, drag.index, -1);
-  }
-
-  function onPointerUp(event) {
-    const drag = app.drag;
-    if (!drag) return;
-    app.drag = null;
-    drag.node.classList.remove("dragging");
-    drag.node.style.bottom = "";
-
-    if (!drag.moving) {
-      tryToPlay(drag.card, drag.node);
-      return;
-    }
-    // Dropped above the hand, on the table: play it
-    if (event.clientY < drag.handTop - 30 && tryToPlay(drag.card, null, { x: event.clientX, y: event.clientY })) return;
-
-    // Otherwise: new place in the hand
-    const order = app.state.hands[HUMAN].filter((card) => card !== drag.card);
-    order.splice(drag.index, 0, drag.card);
-    Game.reorderHand(app.state, HUMAN, order);
-    save();
-    renderHand();
-  }
-
   // ---------------------------------------------------------------------------
   // Starting and leaving games
   // ---------------------------------------------------------------------------
 
-  function startGame(practice = false) {
+  /**
+   * Starts a game. Without options (practice game, "play again"), the last settings are used:
+   * same opponents and same kind of game.
+   */
+  function startGame(practice = false, options = null) {
     cancelPending();
-    UI.closeAllDialogs();
+    Dialogs.closeAllDialogs();
+    online.leave();
+    const setup = options || lastSetup();
     app.practice = practice;
     app.log = [];
-    const opponents = Cards.shuffle(OPPONENT_NAMES.slice(), Math.random).slice(0, 3);
-    app.state = Game.createGame({ firstAnnouncer: Math.floor(Math.random() * 4), names: ["", ...opponents] });
+    app.state = Game.createGame({
+      firstAnnouncer: Math.floor(Math.random() * 4),
+      names: ["", ...setup.opponents],
+      contracts: practice ? Rules.CONTRACTS : setup.contracts,
+      rounds: practice ? 1 : setup.rounds,
+    });
     sortHumanHand();
     byId("home").hidden = true;
     applyLook();
     advance();
   }
 
-  function resumeGame() {
+  /** The same kind of game as the last one, with the same opponents ("play again"). */
+  function lastSetup() {
+    if (app.state) {
+      const mode = Game.modeOf(app.state);
+      return { opponents: app.state.names.slice(1), contracts: mode.contracts, rounds: mode.rounds };
+    }
+    return { opponents: root.BarbuNames.draw(3, [app.settings.name]), contracts: Rules.CONTRACTS, rounds: 1 };
+  }
+
+  /** The "new game" window: names and kind of game, then the game starts. */
+  function newGame() {
+    root.BarbuNewGame.open({
+      settings: app.settings,
+      onStart: (choice) => {
+        app.settings.name = choice.name;
+        app.settings.setup = choice.setup;
+        saveSettings();
+        startGame(false, choice);
+      },
+    });
+  }
+
+  /** The saved game, if this version can resume it (an old or damaged save is dropped). */
+  function savedGame() {
     const saved = storage.read("barbu.game", null);
+    if (saved && Game.isResumable(saved.state)) return saved;
+    if (saved) storage.write("barbu.game", null);
+    return null;
+  }
+
+  function resumeGame() {
+    const saved = savedGame();
     if (!saved) return startGame();
     cancelPending();
-    UI.closeAllDialogs();
+    Dialogs.closeAllDialogs();
     app.state = saved.state;
     app.practice = Boolean(saved.practice);
-    app.log = saved.log || [];
+    app.log = Array.isArray(saved.log) ? saved.log : [];
     byId("home").hidden = true;
     applyLook();
-    advance();
+    try {
+      advance();
+    } catch (error) {
+      // A save this version cannot play: start afresh rather than leave a frozen table
+      console.error("Could not resume the saved game", error);
+      storage.write("barbu.game", null);
+      startGame();
+    }
   }
 
   function showHome() {
     cancelPending();
-    UI.closeAllDialogs();
+    Dialogs.closeAllDialogs();
     if (app.state) save();
-    const saved = storage.read("barbu.game", null);
+    if (app.online) {
+      online.leave();
+      app.state = null;
+    }
+    const saved = savedGame();
     const home = byId("home");
     const logo = el("img.home-logo", { src: "img/logo-large.png", alt: "" });
+    // The three ways to play are big tiles; the rest is a row of smaller buttons
+    const tile = (icon, title, hint, onclick, primary = false) =>
+      el(`button.home-tile${primary ? ".primary" : ""}`, { type: "button", onclick },
+        el("span.tile-icon", { "aria-hidden": "true" }, icon),
+        el("span.tile-text", {}, el("strong", {}, title), el("small", {}, hint)));
+    const link = (icon, label, onclick) =>
+      el("button.home-link", { type: "button", onclick }, el("span", { "aria-hidden": "true" }, icon), label);
+    let resumeHint = "";
+    if (saved) {
+      const state = saved.state;
+      const place = state.totals.filter((total) => total < state.totals[HUMAN]).length;
+      resumeHint = t("home.resumeHint", {
+        n: Math.min(state.handIndex + 1, Game.handsInGame(state)), total: Game.handsInGame(state), place: t("places")[place],
+      });
+    }
     home.replaceChildren(el("div.home-inner", {},
       logo,
       el("h1.home-title", {}, "Barbu"),
       el("p.home-subtitle", {}, t("app.subtitle")),
-      saved ? el("button.button.primary.big", { type: "button", onclick: resumeGame }, t("menu.resume")) : null,
-      el(`button.button.big${saved ? "" : ".primary"}`, {
-        type: "button",
-        onclick: () => (saved ? UI.confirmDialog(t("menu.confirmNew"), () => startGame(false)) : startGame(false)),
-      }, t("menu.newGame")),
-      el("button.button.big", { type: "button", onclick: () => openTutorial(0) }, t("menu.tutorial")),
-      el("button.button.big", { type: "button", onclick: openRules }, t("menu.rules")),
-      el("button.button.big", { type: "button", onclick: openSettings }, t("menu.settings")),
+      el("div.home-tiles", {},
+        saved ? tile("▶", t("menu.resume"), resumeHint, resumeGame, true) : null,
+        tile("🂡", t("menu.newGame"), t("home.newHint"),
+          () => (saved ? Dialogs.confirmDialog(t("menu.confirmNew"), newGame) : newGame()), !saved),
+        tile("🌐", t("menu.online"), t("home.onlineHint"), () => root.BarbuLobby.open(lobbyContext()))),
+      el("div.home-links", {},
+        link("🏆", t("menu.history"), openHistory),
+        link("🎓", t("menu.tutorial"), () => openTutorial(0)),
+        link("📖", t("menu.rules"), openRules),
+        link("⚙", t("menu.settings"), openSettings)),
       el("div.home-languages", {}, Object.entries(I18n.LANGUAGES).map(([code, label]) =>
         el(`button${code === app.settings.language ? ".current" : ""}`, {
           type: "button",
@@ -644,206 +715,44 @@
   }
 
   function confirmLeave(action) {
-    if (app.state && app.state.phase !== "gameOver" && byId("home").hidden) UI.confirmDialog(t("menu.confirmNew"), action);
+    if (app.state && app.state.phase !== "gameOver" && byId("home").hidden) Dialogs.confirmDialog(t("menu.confirmNew"), action);
     else action();
   }
 
-  // ---------------------------------------------------------------------------
-  // Settings
-  // ---------------------------------------------------------------------------
+  /** What the online lobby needs from the game. */
+  function lobbyContext() {
+    return {
+      settings: app.settings,
+      saveSettings,
+      startHosted: online.startHosted,
+      joined: online.join,
+    };
+  }
 
   function openSettings() {
-    let editPhoto = () => {};
-    const body = el("div");
-    const handle = UI.openDialog(body, { wide: true, onClose: () => { if (app.state && byId("home").hidden) render(); } });
+    root.BarbuSettingsScreen.open({
+      settings: app.settings,
+      storage,
+      update: (change) => {
+        Object.assign(app.settings, change);
+        saveSettings();
+        applyLook();
+        if (app.state && byId("home").hidden) render();
+      },
+      onClose: () => { if (app.state && byId("home").hidden) render(); },
+    });
+  }
 
-    const update = (change) => {
-      Object.assign(app.settings, change);
-      saveSettings();
-      applyLook();
-      draw();
-      if (app.state && byId("home").hidden) render();
-    };
-
-    function select(options, value, onChange) {
-      const node = el("select", { onchange: (event) => onChange(event.target.value) },
-        options.map(([optionValue, label]) => el("option", { value: optionValue, selected: String(optionValue) === String(value) }, label)));
-      return node;
-    }
-
-    function backChoice(id) {
-      const node = el(`button.back-choice${app.settings.back === id ? ".selected" : ""}`, {
-        type: "button",
-        title: t(`collection.${id.split("-")[0]}`),
-        onclick: () => update({ back: id }),
-      }, UI.backElement({ back: id, photo: app.settings.photo }));
-      return node;
-    }
-
-    function draw() {
-      const sample = [Cards.makeCard(Cards.HEARTS, Cards.QUEEN), Cards.makeCard(Cards.SPADES, Cards.ACE), Cards.makeCard(Cards.DIAMONDS, 7)];
-      body.replaceChildren(
-        el("h2", {}, t("settings.title")),
-
-        el("div.settings-section", {}, el("div.settings-row", {},
-          el("label", {}, t("settings.language"),
-            select(Object.entries(I18n.LANGUAGES), app.settings.language, (value) => update({ language: value }))),
-          el("label", {}, t("settings.name"),
-            el("input", { type: "text", maxlength: "16", value: app.settings.name, placeholder: t("player.you"),
-              onchange: (event) => update({ name: event.target.value }) })),
-          el("label", {}, t("settings.sortTime"),
-            select([30, 60, 90, 120, 180].map((s) => [s, t("seconds", { n: s })]), app.settings.sortTime, (value) => update({ sortTime: Number(value) }))),
-          el("label", {}, t("settings.sound"),
-            select([[true, t("sound.on")], [false, t("sound.off")]], app.settings.sound, (value) => update({ sound: value === "true" }))),
-          el("label", {}, t("settings.speed"),
-            select(["slow", "normal", "fast"].map((s) => [s, t(`speed.${s}`)]), app.settings.speed, (value) => update({ speed: value }))))),
-
-        el("div.settings-section", {}, el("h3", {}, t("settings.sortOrder")), el("div.settings-row", {},
-          select(SUIT_ORDERS.map((order, index) => [index, order.map((suit) => Cards.SUIT_SYMBOLS[suit]).join("  ")]),
-            app.settings.sortOrder, (value) => update({ sortOrder: Number(value) })),
-          select([[false, t("settings.ascending")], [true, t("settings.descending")]], app.settings.descending,
-            (value) => update({ descending: value === "true" })))),
-
-        el("div.settings-section", {}, el("h3", {}, t("settings.table")),
-          el("div.swatches", {}, Themes.TABLES.map((id) => el(`button.swatch${app.settings.table === id ? ".selected" : ""}`, {
-            type: "button", onclick: () => update({ table: id }),
-          }, el(`div.preview.table-${id}`), t(`table.${id}`))))),
-
-        el("div.settings-section", {}, el("h3", {}, t("settings.faces")),
-          el("p.hint", {}, t("settings.facesHelp")),
-          el("div.faces-row", {}, Themes.FACES.map((id) => {
-            // Preview with this face style, then go back to the current one
-            UI.setFaceStyle(id);
-            const preview = sample.map((card) => UI.cardElement(card));
-            UI.setFaceStyle(app.settings.face);
-            const deck = Themes.deckOf(id);
-            return el(`button.face-choice.face-${deck ? "deck" : id}${app.settings.face === id ? ".selected" : ""}`, {
-              type: "button",
-              // An illustrated deck comes with its matching table (it can still be changed)
-              onclick: () => update(deck ? { face: id, table: root.BarbuDecks.tableFor(deck) } : { face: id }),
-            }, el("div.cards", {}, preview), t(`face.${id}`));
-          }))),
-
-        el("div.settings-section", {}, el("h3", {}, t("settings.photo")),
-          el("div.photo-row", {},
-            app.settings.photo ? backChoice(Themes.PHOTO_BACK) : null,
-            el("div", {},
-              el("p.hint", {}, t("settings.photoHelp")),
-              el("div.settings-row", {},
-                el("button.button", { type: "button", onclick: () => byId("photo-input").click() }, t("settings.choosePhoto")),
-                app.settings.photo ? el("button.button", { type: "button", onclick: () => editPhoto() }, t("settings.editPhoto")) : null,
-                app.settings.photo ? el("button.button", { type: "button", onclick: () => {
-                  storage.write("barbu.photo", null);
-                  storage.write("barbu.photoSource", null);
-                  storage.write("barbu.photoEdit", null);
-                  update({ photo: null, back: app.settings.back === Themes.PHOTO_BACK ? Themes.DEFAULT_BACK : app.settings.back });
-                } }, t("settings.removePhoto")) : null)))),
-
-        el("div.settings-section", {}, el("h3", {}, t("settings.backs")),
-          Themes.BACK_COLLECTIONS.map((collection) => [
-            el("div.collection-title", {}, t(`collection.${collection.id}`)),
-            el("div.backs-grid", {}, Themes.backIds(collection).map(backChoice)),
-          ])),
-
-        el("div.dialog-actions", {}, el("button.button.primary", { type: "button", onclick: () => handle.close() }, t("settings.close"))));
-    }
-
-    // The player's own photo: cropped to the card's shape, made smaller, stored on this computer
-    // The player's own photo: chosen, then placed and adjusted in the photo editor
-    const savePhoto = ({ photo, source, settings }) => {
-      storage.write("barbu.photo", photo);
-      storage.write("barbu.photoSource", source);
-      storage.write("barbu.photoEdit", settings);
-      update({ photo, back: Themes.PHOTO_BACK });
-    };
-    editPhoto = () => root.BarbuPhoto.openEditor(
-      storage.read("barbu.photoSource", null) || app.settings.photo, storage.read("barbu.photoEdit", null), savePhoto);
-    byId("photo-input").onchange = (event) => {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = "";
-      if (file) root.BarbuPhoto.loadFile(file, (source) => root.BarbuPhoto.openEditor(source, null, savePhoto));
-    };
-
-    draw();
+  function openTutorial(startAt = 0) {
+    root.BarbuTutorialScreen.open({
+      startAt: typeof startAt === "number" ? startAt : 0,
+      names: names(),
+      onPractice: () => confirmLeave(() => startGame(true)),
+    });
   }
 
   function openRules() {
-    UI.rulesDialog({ onTutorial: () => openTutorial(0) });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Tutorial
-  // ---------------------------------------------------------------------------
-
-  function openTutorial(startAt = 0) {
-    let index = typeof startAt === "number" ? startAt : 0;
-    const body = el("div");
-    const handle = UI.openDialog(body, { wide: true, onClose: () => {} });
-    const lessons = Tutorial.LESSONS;
-
-    function illustration(spec) {
-      if (!spec) return null;
-      if (spec.cards) return el("div.illustration.cards-row", {}, spec.cards.map((card) => UI.cardElement(card)));
-      if (spec.trick) {
-        return el("div.illustration", {}, spec.trick.map((card, i) =>
-          el(`figure${spec.winner === i ? ".winner" : ""}`, {}, UI.cardElement(card), el("figcaption", {}, names()[(i + 1) % 4]))));
-      }
-      if (spec.contracts) {
-        return el("div.illustration", {}, Rules.CONTRACTS.map((contract) =>
-          el("div.contract-mini", {}, el("b", {}, t(`contract.${contract}`)), t(`rule.${contract}`))));
-      }
-      if (spec.domino) {
-        const layout = Rules.emptyLayout();
-        for (const row of spec.domino.rows) if (row) layout[row.suit] = { low: row.low, high: row.high };
-        return el("div.illustration", {}, UI.dominoBoard(layout, spec.domino.start));
-      }
-      return null;
-    }
-
-    function exercise(spec) {
-      if (!spec) return null;
-      const feedback = el("div.exercise-feedback", {}, t("tutorial.tryIt"));
-      const hand = el("div.exercise-hand", {}, spec.hand.map((card) => {
-        const node = UI.cardElement(card);
-        node.addEventListener("click", () => {
-          const right = spec.correct.includes(card);
-          feedback.textContent = right ? t("tutorial.correct") : t("tutorial.wrong");
-          feedback.className = `exercise-feedback ${right ? "good" : "bad"}`;
-          node.classList.toggle("right", right);
-        });
-        return node;
-      }));
-      const trick = el("div.illustration", {}, spec.trick.map((card, i) =>
-        el("figure", {}, UI.cardElement(card), el("figcaption", {}, names()[(i + 1) % 4]))));
-      return el("div", {}, trick, hand, feedback);
-    }
-
-    function draw() {
-      const lesson = lessons[index];
-      body.replaceChildren(
-        el("h2", {}, t("tutorial.title")),
-        el("div.tutorial", {},
-          el("ul.lesson-list", {}, lessons.map((item, i) => el("li", {},
-            el(`button${i === index ? ".current" : ""}`, { type: "button", onclick: () => { index = i; draw(); } }, t(`lesson.${item.id}.title`))))),
-          el("div.lesson", {},
-            el("h3", {}, t(`lesson.${lesson.id}.title`)),
-            el("div", { html: UI.richText(t(`lesson.${lesson.id}.body`)) }),
-            illustration(lesson.illustration),
-            exercise(lesson.exercise),
-            lesson.practice ? el("p.hint", {}, t("tutorial.practiceHelp")) : null,
-            el("div.tutorial-nav", {},
-              el("span.step", {}, t("tutorial.step", { n: index + 1, total: lessons.length })),
-              el("button.button", { type: "button", disabled: index === 0, onclick: () => { index -= 1; draw(); } }, t("tutorial.prev")),
-              index < lessons.length - 1
-                ? el("button.button.primary", { type: "button", onclick: () => { index += 1; draw(); } }, t("tutorial.next"))
-                : null,
-              el(`button.button${index === lessons.length - 1 ? ".primary" : ""}`, {
-                type: "button",
-                onclick: () => { handle.remove(); confirmLeave(() => startGame(true)); },
-              }, t("tutorial.practice"))))));
-    }
-
-    draw();
+    Dialogs.rulesDialog({ onTutorial: () => openTutorial(0) });
   }
 
   // ---------------------------------------------------------------------------
@@ -856,7 +765,10 @@
     app.settings.photo = storage.read("barbu.photo", null);
     applyLook();
 
-    byId("btn-home").addEventListener("click", showHome);
+    // Leaving an online table ends it for the others: ask first
+    byId("btn-home").addEventListener("click", () => (app.online && app.state && app.state.phase !== "gameOver"
+      ? Dialogs.confirmDialog(t("online.confirmLeave"), showHome)
+      : showHome()));
     byId("btn-settings").addEventListener("click", openSettings);
     byId("btn-sound").addEventListener("click", () => {
       app.settings.sound = !app.settings.sound;
@@ -870,10 +782,10 @@
     root.addEventListener("keydown", Sound.unlock);
     byId("btn-rules").addEventListener("click", openRules);
     byId("btn-scoresheet").addEventListener("click", () => {
-      if (app.state) UI.scoresheetDialog(app.state, names());
+      if (app.state) Dialogs.scoresheetDialog(app.state, names());
     });
     byId("btn-last-trick").addEventListener("click", () => {
-      if (app.state && app.state.lastTrick) UI.lastTrickDialog(app.state, names());
+      if (app.state && app.state.lastTrick) Dialogs.lastTrickDialog(app.state, names());
     });
     byId("coach-toggle").addEventListener("change", (event) => {
       app.settings.coach = event.target.checked;
@@ -883,30 +795,26 @@
       else if (!event.target.checked) UI.showCoach(null);
     });
 
-    const hand = byId("hand");
-    hand.addEventListener("pointerdown", onPointerDown);
-    hand.addEventListener("pointermove", onPointerMove);
-    hand.addEventListener("pointerup", onPointerUp);
-    hand.addEventListener("pointercancel", onPointerUp);
-    // Hovering a card opens the fan around it
-    hand.addEventListener("pointerover", (event) => {
-      const node = event.target.closest("#hand .card");
-      if (!node || app.drag) return;
-      UI.setFocusedCard(Number(node.dataset.card));
-      UI.layoutHand(app.handNodes);
+    root.BarbuHandInput.attach(byId("hand"), {
+      nodes: () => app.handNodes,
+      play: tryToPlay,
+      reorder: (card, index) => {
+        const order = app.state.hands[HUMAN].filter((other) => other !== card);
+        order.splice(index, 0, card);
+        setHandOrder(order);
+        renderHand();
+      },
     });
-    hand.addEventListener("pointerleave", () => {
-      UI.setFocusedCard(null);
-      if (!app.drag) UI.layoutHand(app.handNodes);
-    });
-    root.addEventListener("resize", () => { if (app.state) UI.layoutHand(app.handNodes); });
 
     UI.renderPanel(null, names(), []);
     showHome();
+    // A shared link to an online table (…/?join=ABC12) opens the lobby with the code filled in
+    const joinCode = new URLSearchParams(root.location.search).get("join");
+    if (joinCode) root.BarbuLobby.open(lobbyContext(), root.BarbuNet.cleanCode(joinCode));
   }
 
   // Exposed for the automatic tests of the interface
-  root.BarbuApp = { app, startGame, resumeGame, showHome, openSettings, openTutorial, openRules };
+  root.BarbuApp = { app, startGame, newGame, resumeGame, showHome, openSettings, openTutorial, openRules, openHistory };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

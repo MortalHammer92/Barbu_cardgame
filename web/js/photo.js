@@ -7,6 +7,7 @@
   "use strict";
 
   const UI = root.BarbuUI;
+  const Dialogs = root.BarbuDialogs;
   const { t } = root.BarbuI18n;
   const { el } = UI;
 
@@ -107,7 +108,7 @@
       redraw();
     }
 
-    const handle = UI.openDialog([
+    const handle = Dialogs.openDialog([
       el("h2", {}, t("photo.title")),
       el("p.subtitle", {}, t("photo.drag")),
       el("div.photo-editor", {},

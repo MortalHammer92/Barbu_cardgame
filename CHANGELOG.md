@@ -1,0 +1,35 @@
+# Changelog
+
+## 1.1.0
+
+**Play together**
+- Online games: create a table and share its 5-letter code (or link); up to 3 friends join from
+  their phone or computer, the AI takes the empty seats. Browsers connect directly (WebRTC, PeerJS);
+  each one only ever receives its own cards. The host can add computer players to the table.
+- Android: a layout for phones held sideways, an installable web app that also plays offline,
+  and an APK built with the other versions.
+
+**New in the game**
+- New game window: your name (asked the first time), the opponents' names drawn from 147 or typed.
+- Games with only some contracts (only dominoes, only tricks…), for 1 to 4 rounds.
+- Game history, with the score sheet of every finished game.
+- Before each hand: the first player shuffles, the next one cuts, the third deals.
+- Contracts announced shown as a grid, like the paper score sheet.
+- Display size from 100 to 150 %, a top bar that adapts to narrow windows, a new home screen.
+- Keyboard play (← → Enter), Escape closes windows, cards named for screen readers.
+
+**AI**
+- Watches for slams: stops a player who is taking all the queens, hearts or tricks.
+
+**Under the hood**
+- Saved games from another version are refused instead of freezing the table.
+- Fixed: an animation of a game just left could move the new game forward.
+- The deal uses the system's secure random source; a test checks it stays fair.
+- Code split into smaller modules; ESLint and Ruff; a real browser plays a hand (and an online
+  table) in the tests, on every push.
+
+## 1.0.0
+
+First version: the family rules of Barbu against three AI players, tutorial, coach, rules page,
+5 languages, 15 table cloths, 13 card faces, 60 card backs and your own photo, desktop apps for
+Windows, macOS and Linux, and the online version on GitHub Pages.

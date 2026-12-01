@@ -6,6 +6,8 @@ import types
 import zipfile
 from pathlib import Path
 
+import pytest
+
 # The tests do not need a window: replace pywebview if it is not installed
 sys.modules.setdefault("webview", types.ModuleType("webview"))
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,7 +47,10 @@ def test_the_language_chosen_in_the_installer_is_kept(tmp_path):
 
 def test_the_game_files_are_found():
     assert (main.web_folder() / "index.html").is_file()
-    for script in ("cards", "rules", "game", "ai", "i18n", "themes", "decks", "tutorial", "ui", "photo", "sound", "app"):
+    scripts = ("cards", "rules", "game", "ai", "i18n", "themes", "decks", "tutorial", "names", "ui", "dialogs",
+               "dealing", "new-game", "hand-input", "photo", "settings", "tutorial-screen", "seats", "net", "lobby",
+               "online", "sound", "storage", "app")
+    for script in scripts:
         assert (main.web_folder() / "js" / f"{script}.js").is_file()
 
 
@@ -76,3 +81,10 @@ def test_uninstall_messages_exist_in_every_language():
 
 def test_nothing_happens_without_the_uninstall_option():
     assert install.uninstall_if_requested() is False
+
+
+def test_uninstall_only_ever_deletes_its_own_folder(tmp_path):
+    with pytest.raises(ValueError):
+        install.delete_after_exit(tmp_path)  # not ...\Programs\Barbu
+    with pytest.raises(ValueError):
+        install.delete_after_exit(tmp_path / "Programs" / "Something")

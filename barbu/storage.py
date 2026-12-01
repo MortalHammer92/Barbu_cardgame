@@ -7,6 +7,7 @@ closing the app:  %LOCALAPPDATA%\\Barbu\\data.json on Windows,
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -70,9 +71,7 @@ def remember_language(language: str, path: Path | None = None) -> None:
     """The installer writes the language chosen there, so the game opens in it."""
     storage = Storage(path)
     settings = {}
-    try:
+    with contextlib.suppress(ValueError):
         settings = json.loads(storage.load().get("barbu.settings") or "{}")
-    except ValueError:
-        pass
     settings["language"] = language
     storage.save("barbu.settings", json.dumps(settings))

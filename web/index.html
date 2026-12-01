@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Barbu — jeu de cartes gratuit en ligne contre l'IA</title>
   <meta name="description" content="Jouez au Barbu (Le Barbu, Tafferan) gratuitement dans votre navigateur : le jeu de plis à quatre où le moins de points gagne, contre trois adversaires IA. Sans pub, sans compte. Free Barbu card game online.">
   <meta name="keywords" content="Barbu, Le Barbu, Tafferan, jeu de cartes, jeu de plis, card game, trick-taking, Hearts, King, roi de cœur, jeu gratuit, IA">
@@ -11,6 +11,10 @@
   <link rel="canonical" href="https://mortalhammer92.github.io/Barbu_cardgame/">
   <link rel="icon" href="img/logo.png">
   <link rel="apple-touch-icon" href="img/logo-large.png">
+  <!-- Installable on phones ("Add to Home screen"), and playable offline -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
 
   <!-- Link previews (Discord, WhatsApp, social networks…) -->
   <meta property="og:type" content="website">
@@ -39,9 +43,9 @@
     "url": "https://mortalhammer92.github.io/Barbu_cardgame/",
     "image": "https://mortalhammer92.github.io/Barbu_cardgame/img/og.jpg",
     "genre": ["Card game", "Trick-taking game"],
-    "gamePlatform": ["Web browser", "Windows", "macOS", "Linux"],
+    "gamePlatform": ["Web browser", "Windows", "macOS", "Linux", "Android"],
     "applicationCategory": "Game",
-    "operatingSystem": "Windows, macOS, Linux, Web",
+    "operatingSystem": "Windows, macOS, Linux, Android, Web",
     "inLanguage": ["fr", "en", "es", "de", "it"],
     "numberOfPlayers": { "@type": "QuantitativeValue", "value": 4 },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
@@ -56,20 +60,20 @@
   <div id="app">
     <!-- Top bar: menu, current hand, hints, settings -->
     <header id="topbar">
-      <button id="btn-home" class="bar-button" type="button" data-i18n="menu.home"></button>
+      <button id="btn-home" class="bar-button" type="button" data-i18n-label="menu.home"><span class="bar-icon" aria-hidden="true">☰</span><span class="bar-text" data-i18n="menu.home"></span></button>
       <div class="brand">Barbu</div>
       <div id="hand-info"></div>
       <div class="spacer"></div>
-      <button id="btn-scoresheet" class="bar-button" type="button" data-i18n="sheet.title"></button>
-      <button id="btn-last-trick" class="bar-button" type="button" data-i18n="top.lastTrick"></button>
+      <button id="btn-scoresheet" class="bar-button" type="button" data-i18n-label="sheet.title"><span class="bar-icon" aria-hidden="true">📋</span><span class="bar-text" data-i18n="sheet.title"></span></button>
+      <button id="btn-last-trick" class="bar-button" type="button" data-i18n-label="top.lastTrick"><span class="bar-icon" aria-hidden="true">↺</span><span class="bar-text" data-i18n="top.lastTrick"></span></button>
       <label class="switch">
         <input id="coach-toggle" type="checkbox">
         <span class="switch-track"></span>
         <span data-i18n="top.coach"></span>
       </label>
-      <button id="btn-sound" class="bar-button round" type="button" aria-label="Sound">🔊</button>
-      <button id="btn-rules" class="bar-button round" type="button" aria-label="?">?</button>
-      <button id="btn-settings" class="bar-button round" type="button" aria-label="⚙">⚙</button>
+      <button id="btn-sound" class="bar-button round" type="button" data-i18n-label="settings.sound">🔊</button>
+      <button id="btn-rules" class="bar-button round" type="button" data-i18n-label="menu.rules">?</button>
+      <button id="btn-settings" class="bar-button round" type="button" data-i18n-label="menu.settings">⚙</button>
     </header>
 
     <main id="board">
@@ -79,11 +83,11 @@
         <div class="seat" id="seat-1"></div>
         <div class="seat" id="seat-3"></div>
         <div id="center"></div>
-        <div id="banner"></div>
+        <div id="banner" aria-live="polite"></div>
         <div class="seat" id="seat-0"></div>
         <div id="coach-box" hidden></div>
-        <div id="hand"></div>
-        <div id="toasts"></div>
+        <div id="hand" role="group" data-i18n-label="hand.label"></div>
+        <div id="toasts" role="status" aria-live="polite"></div>
       </section>
 
       <!-- Side panel: scores, contracts left, what happened -->
@@ -94,6 +98,9 @@
         <ol id="log"></ol>
       </aside>
     </main>
+
+    <!-- Phones held upright: the table needs the screen sideways -->
+    <div id="rotate-hint" aria-live="polite"><div class="rotate-icon">📱</div><p data-i18n="mobile.rotate"></p></div>
 
     <!-- Home screen -->
     <div id="home" hidden></div>
@@ -125,9 +132,27 @@
   <script src="js/decks.js"></script>
   <script src="js/themes.js"></script>
   <script src="js/tutorial.js"></script>
+  <script src="js/names.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/dialogs.js"></script>
+  <script src="js/dealing.js"></script>
+  <script src="js/hand-input.js"></script>
   <script src="js/photo.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/new-game.js"></script>
+  <script src="js/tutorial-screen.js"></script>
+  <script src="js/seats.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/lobby.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // Offline play and "install" on phones (not in the desktop app, which opens local files)
+    if ("serviceWorker" in navigator && location.protocol === "https:" && !window.Capacitor) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>

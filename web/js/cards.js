@@ -31,6 +31,14 @@
   /** Order used by the default sort: diamonds, clubs, hearts, spades (low to high). */
   const DEFAULT_SUIT_ORDER = [DIAMONDS, CLUBS, HEARTS, SPADES];
 
+  /** The suit orders a player can choose for sorting their hand (the first is the default). */
+  const SUIT_ORDERS = [
+    DEFAULT_SUIT_ORDER,
+    [SPADES, HEARTS, CLUBS, DIAMONDS],
+    [HEARTS, SPADES, DIAMONDS, CLUBS],
+    [CLUBS, DIAMONDS, SPADES, HEARTS],
+  ];
+
   function makeCard(suit, rank) {
     return suit * 13 + (rank - 2);
   }
@@ -73,7 +81,10 @@
     };
   }
 
+  /** A fresh seed for a new game: from the system's secure random source when there is one. */
   function randomSeed() {
+    const crypto = typeof globalThis !== "undefined" ? globalThis.crypto : null;
+    if (crypto && crypto.getRandomValues) return crypto.getRandomValues(new Uint32Array(1))[0];
     return Math.floor(Math.random() * 4294967296);
   }
 
@@ -110,7 +121,7 @@
   return {
     SPADES, HEARTS, DIAMONDS, CLUBS, SUITS,
     JACK, QUEEN, KING, ACE, RANKS,
-    SUIT_SYMBOLS, DEFAULT_SUIT_ORDER, KING_OF_HEARTS,
+    SUIT_SYMBOLS, DEFAULT_SUIT_ORDER, SUIT_ORDERS, KING_OF_HEARTS,
     makeCard, suitOf, rankOf, isRed, fullDeck,
     createRng, randomSeed, shuffle, sortCards, deal, cardText,
   };

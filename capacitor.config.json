@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.mortalhammer92.barbu",
+  "appName": "Barbu",
+  "webDir": "web",
+  "android": {
+    "backgroundColor": "#14171c"
+  }
+}

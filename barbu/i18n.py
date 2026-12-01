@@ -41,8 +41,8 @@ def system_language() -> str:
             code = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
         else:
             code = locale.getlocale()[0] or ""
-    except Exception:
-        pass
+    except (AttributeError, OSError, ValueError):
+        pass  # unknown system language: French
     code = code[:2].lower()
     return code if code in LANGUAGES else "fr"
 

@@ -20,7 +20,7 @@ function instinctCard(state) {
   for (const card of state.playedCards) played[card] = 1;
   const hand = state.hands[state.current];
   if (state.contract === "domino") return AI.instinctDominoCard(hand, legal, state.layout, state.dominoStart, played);
-  return AI.instinctTrickCard(state.contract, hand, legal, state.trick, played);
+  return AI.instinctTrickCard(state.contract, hand, legal, state.trick, played, { me: state.current, stats: state.stats });
 }
 
 function randomCard(state, random) {
