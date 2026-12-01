@@ -46,7 +46,9 @@
     }
 
     function draw() {
-      const sample = [Cards.makeCard(Cards.HEARTS, Cards.QUEEN), Cards.makeCard(Cards.SPADES, Cards.ACE), Cards.makeCard(Cards.DIAMONDS, 7)];
+      const sample = [
+        Cards.makeCard(Cards.HEARTS, Cards.QUEEN), Cards.makeCard(Cards.SPADES, Cards.ACE), Cards.makeCard(Cards.DIAMONDS, 7),
+      ];
       body.replaceChildren(
         el("h2", {}, t("settings.title")),
 

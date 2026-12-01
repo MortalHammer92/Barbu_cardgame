@@ -334,11 +334,14 @@
     const fly = (node, delay) => {
       if (!node.animate) return;
       const end = centerOf(node);
+      // Thrown from the top of the deck in a light arc, turning on the way
+      const dx = deck.x - end.x;
+      const dy = deck.y - end.y;
       node.animate([
-        { transform: `translate(${deck.x - end.x}px, ${deck.y - end.y}px) rotate(-25deg) scale(0.5)`, opacity: 0 },
-        { opacity: 1, offset: 0.2 },
+        { transform: `translate(${dx}px, ${dy}px) rotate(-35deg) scale(0.55)`, opacity: 0 },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 28}px) rotate(-8deg) scale(0.8)`, opacity: 1, offset: 0.55 },
         { transform: "none", opacity: 1 },
-      ], { duration: 430, delay, easing: "cubic-bezier(0.22, 0.8, 0.3, 1)", fill: "backwards" });
+      ], { duration: 460, delay, easing: "cubic-bezier(0.25, 0.6, 0.35, 1)", fill: "backwards" });
     };
     // Around the table one card at a time, like a real dealer: turn = place in the dealing order
     const turn = (player) => (player - firstPlayer + 4) % 4;

@@ -41,7 +41,12 @@
     { id: "contractGeneral", illustration: { cards: [c(SPADES, ACE), c(HEARTS, 8), c(CLUBS, QUEEN), c(HEARTS, KING)] } },
     {
       id: "contractDomino",
-      illustration: { domino: { start: 7, rows: [{ suit: DIAMONDS, low: 5, high: 9 }, { suit: CLUBS, low: 7, high: 7 }, { suit: HEARTS, low: 6, high: 11 }, null] } },
+      illustration: {
+        domino: {
+          start: 7,
+          rows: [{ suit: DIAMONDS, low: 5, high: 9 }, { suit: CLUBS, low: 7, high: 7 }, { suit: HEARTS, low: 6, high: 11 }, null],
+        },
+      },
     },
     {
       id: "duck",

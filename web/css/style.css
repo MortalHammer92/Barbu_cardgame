@@ -1421,21 +1421,10 @@ body.zoomed .bar-text, body.zoomed #hand-info .contract-rule, body.zoomed .brand
   z-index: 6;
   cursor: pointer;
 }
-.deal-half { position: absolute; inset: 0; transition: transform 0.28s ease; }
-.deal-half .card { --w: var(--card-w); position: absolute; left: 0; top: 0; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
-.deal-half:last-child { z-index: 2; }
-.deal-deck.split .deal-half:first-child { transform: translateX(-58%) rotate(-10deg); }
-.deal-deck.split .deal-half:last-child { transform: translateX(58%) rotate(10deg); }
-.deal-deck.riffle .deal-half { animation: riffle 0.42s ease; }
-.deal-deck.riffle .deal-half:last-child { animation-delay: 0.04s; }
-@keyframes riffle { 0% { transform: translateY(0); } 40% { transform: translateY(-7px); } 100% { transform: translateY(0); } }
-.deal-deck.cut .deal-half:last-child { animation: cut 0.65s ease forwards; }
-@keyframes cut {
-  0% { transform: none; z-index: 2; }
-  45% { transform: translate(75%, -35%) rotate(8deg); z-index: 2; }
-  55% { transform: translate(75%, -10%) rotate(4deg); z-index: 0; }
-  100% { transform: none; z-index: 0; }
-}
+.deal-deck { perspective: 700px; transform-style: preserve-3d; }
+.deal-deck .deal-card { --w: var(--card-w); position: absolute; left: 0; top: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); backface-visibility: visible; }
+/* Cards dealt face down onto a pile in front of each player */
+.dealt-card { --w: var(--card-w); position: absolute; z-index: 6; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4); pointer-events: none; }
 .deal-caption {
   position: absolute;
   transform: translate(-50%, calc(var(--card-h) / 2 + 12px));

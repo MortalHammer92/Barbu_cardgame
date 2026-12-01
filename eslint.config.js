@@ -29,6 +29,8 @@ const rules = {
   "prefer-const": "error",
   "eqeqeq": ["error", "always"],
   "no-implicit-globals": "off",
+  // Lines a human can read without scrolling (long texts and data tables excepted)
+  "max-len": ["error", { code: 140, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreComments: true, ignoreRegExpLiterals: true }],
 };
 
 module.exports = [
@@ -52,4 +54,6 @@ module.exports = [
     languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: node },
     rules,
   },
+  // The illustrated decks are drawing data: long rows of coordinates are easier to keep as they are
+  { files: ["web/js/decks.js"], rules: { "max-len": "off" } },
 ];

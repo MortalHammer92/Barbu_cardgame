@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.2
+
+- A more realistic dealing scene, seen from above like a real table:
+  - the deck turns towards the player who holds it;
+  - shuffle: a riffle (two halves bent apart, the cards falling alternately from each), an overhand
+    shuffle (small packets slid into the other hand), then a riffle again;
+  - cut: the top part is put down beside, the bottom part goes on it;
+  - deal: one card at a time, face down, onto a pile in front of each player, from the dealer's left,
+    while the deck gets thinner; then everybody picks up their cards.
+- Code: a maximum line length checked by ESLint.
+
 ## 1.1.1
 
 - Phones held upright: a portrait layout (and the domino stands upright, every card visible);
