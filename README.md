@@ -202,24 +202,37 @@ reaches their device, so the game cannot be cheated by looking into the page.
 
 The computer players work in two layers ([`web/js/ai.js`](web/js/ai.js)):
 
-1. **Instinct** — quick rules of thumb, like a good club player: play your highest card that
-   stays under the winning one (the 8 under the 10, keeping the 2 for later), dump the most
-   dangerous card when you cannot follow, lead low cards, open the domino towards your own cards.
+1. **Instinct** — quick rules of thumb, like an experienced player: play your highest card that
+   stays under the winning one (the 8 under the 10, keeping the 2 for later), give your queen
+   away under a higher card, take a trick that costs nothing with a high card to get rid of it,
+   dump the most dangerous card when you cannot follow, lead low cards from short suits, never
+   lead a king that would catch a queen, open the domino towards your own cards.
    It also **watches for slams**: when one player has taken every queen, heart or trick so far,
    that player keeps going for it and the others try to stop them — take a share themselves,
-   or throw their penalty cards on someone else's trick rather than the runner's.
+   or throw their penalty cards on someone else's trick rather than the runner's. They even
+   sacrifice themselves: taking the last queen costs 20 points, but saves the others from -80.
+   Like a real player, they do it as the last chance, not on the first queens, and leave it to
+   a player who still has to play the trick.
+   Their **way of playing adapts to the game**: far behind near the end, they take risks (going
+   for voids to throw bad cards, dumping high cards sooner, less predictable moves); in the lead,
+   they play safe. They sacrifice early when the player going for a slam is their rival for the
+   win. A void is only sought when there is still a bad card to throw.
 2. **Look-ahead (Monte Carlo)** — the AI cannot see your cards, so it imagines many deals that
    match everything it knows: the cards already played, the suits a player has run out of,
    the domino passes. For each card it could play, it plays the rest of the hand out in every
    imagined deal and compares the results with its instinct. It only changes its mind when the
-   difference is bigger than the luck of the simulation.
+   difference is bigger than the luck of the simulation. A move that a player who knows the Barbu
+   would call nonsense, in any contract (leading a sure winner, going over the winning card when
+   it could slip under, keeping a queen it could throw away...), must win clearly more — at least
+   15 points — or it is left aside.
 
 The result it aims for is not just "few points for me": it is *my points minus the others'*,
 with more weight on whoever leads the game. That is what makes it sacrifice a few points to hurt
 the leader, or take one trick to break a grand slam.
 
 The contract is chosen the same way: each contract still available is played out against many
-random deals of the other cards and compared with what an average hand would get.
+random deals of the other cards (the same deals for every contract, so they are compared fairly)
+and compared with what an average hand would get.
 
 `node scripts/ai_benchmark.js` measures it: the full AI scores clearly below players using
 the instinct alone in every contract.

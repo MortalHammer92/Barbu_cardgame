@@ -56,7 +56,6 @@
   // Tricks
   // ---------------------------------------------------------------------------
 
-  /** Contracts where a trick may not be led with a heart. */
   /** Contracts where the first trick may not be led with a heart. */
   const NO_HEART_LEAD = ["barbu", "general", "hearts"];
 

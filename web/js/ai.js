@@ -3,9 +3,12 @@
  *
  * How they think, in two layers:
  *
- * 1. A quick "instinct" (heuristic) that plays like a decent club player:
+ * 1. A quick "instinct" (heuristic) that plays like an experienced family player:
  *    slip under the winning card with your highest possible card (play the 8 under the 10,
- *    keep the 2 for later), dump the most dangerous card when you cannot follow, lead low cards,
+ *    keep the 2 for later), give your queen or high hearts away under a higher card, take the
+ *    tricks that cost nothing with your high cards to get rid of them, dump the most dangerous
+ *    card when you cannot follow, lead low cards (from short suits, to throw bad cards later),
+ *    never lead a king or an ace that would catch a queen or the barbu,
  *    and in the domino open the way to your own cards rather than to the others'.
  *    It also watches for slams: a player who has taken everything so far keeps going for it,
  *    and the others stop them (take a share, or throw penalty cards on someone else's trick).
@@ -36,6 +39,14 @@
   /** How sure the look-ahead must be before it overrules the instinct (in standard errors). */
   const CONFIDENCE = 0.7;
 
+  /**
+   * How much better (in points, a trick is worth 10) the look-ahead must find a move that a
+   * player who knows the Barbu would call nonsense (see `isOddMove`) before it plays it.
+   * The imagined opponents only play by instinct, so the small gains found for such moves
+   * are mostly illusions.
+   */
+  const ODD_MOVE_MARGIN = 15;
+
   /** Moves within this many points of the best one may be chosen too, to stay unpredictable. */
   const TOLERANCE = 1.5;
 
@@ -47,42 +58,95 @@
    * scripts/ai_benchmark.js). The announcer gets a big edge in the domino by choosing the
    * starting rank, so a good domino hand must be really good to be worth spending.
    */
-  const TYPICAL_RESULT = { tricks: -2, hearts: 0, queens: 0, barbu: 0, general: -2, domino: -41 };
+  const TYPICAL_RESULT = { tricks: -3, hearts: -1, queens: -1, barbu: -2, general: -5, domino: -44 };
+
+  // ===========================================================================
+  // Playing style: it adapts to the game, like a real player
+  // ===========================================================================
+
+  /**
+   * How a player plays depends on where they stand in the game, not on who they are:
+   *   - behind, and more so as the end comes, they take risks: they go for voids to throw bad
+   *     cards, get rid of their high cards sooner and mix their moves more (boldness > 0);
+   *   - in the lead, they play safe and steady (boldness < 0);
+   *   - against a slam, they sacrifice themselves early when the player going for it is a real
+   *     rival for the win, and only as the last chance otherwise (`rivals`).
+   * Fields: voids (taste for emptying a suit), unloadFrom (from which rank they take a trick
+   * that costs nothing to get rid of a high card), variety (mixing of near-equal moves),
+   * rivals (how much each opponent threatens them, from the scores).
+   */
+  const NEUTRAL_STYLE = { voids: 1, unloadFrom: 12, variety: 1, rivals: [0, 1 / 3, 1 / 3, 1 / 3] };
+
+  function styleFor(state, player) {
+    if (!state || !state.totals) return NEUTRAL_STYLE;
+    const totals = state.totals;
+    const bestOther = Math.min(...[0, 1, 2, 3].filter((p) => p !== player).map((p) => totals[p]));
+    const gap = Math.max(-1, Math.min(1, (totals[player] - bestOther) / 150)); // > 0: behind
+    const progress = Math.min(1, (state.handIndex || 0) / Math.max(1, Game.handsInGame(state)));
+    const boldness = Math.max(-1, Math.min(1, gap * (0.5 + progress)));
+    return {
+      voids: 1 + 0.4 * boldness,
+      unloadFrom: Math.max(10, Math.min(14, Math.round(12 - 2 * boldness))),
+      variety: Math.max(0.5, 1 + 0.5 * boldness),
+      rivals: opponentWeights(totals, player),
+    };
+  }
+
+  /** The styles of the four players at this point of the game. */
+  function stylesOf(state) {
+    return [0, 1, 2, 3].map((p) => styleFor(state, p));
+  }
 
   // ===========================================================================
   // 1. Instinct: quick rules of thumb
   // ===========================================================================
 
   /**
-   * How much a player wants to get rid of a card when they cannot follow suit.
-   * `played` is a 52-entry array: 1 when the card has already been played this hand.
+   * How likely `card` is to take a trick later if I keep it: a high card that nobody can beat
+   * any more is a sure trick, and a high card alone in its suit cannot hide behind small ones
+   * (a lone king is a trick waiting to happen; the king with four small cards much less).
    */
-  function danger(contract, card, played) {
+  function trickRisk(card, hand, played) {
+    const rank = rankOf(card);
+    const sure = higherStillOut(card, hand, played) === 0;
+    const guards = hand.filter((other) => suitOf(other) === suitOf(card) && rankOf(other) < rank).length;
+    return (Math.max(0, rank - 6) + (sure ? 4 : 0)) / (1 + guards * 0.5);
+  }
+
+  /**
+   * How much a player wants to get rid of a card when they cannot follow suit (the discard).
+   * First the penalty cards and the cards that would catch one, then the cards most likely to
+   * take a costly trick later. `played` is a 52-entry array: 1 when the card has already been
+   * played this hand; `hand` is my hand (the card included).
+   */
+  function danger(contract, card, played, hand = [card]) {
     const rank = rankOf(card);
     const suit = suitOf(card);
     const heart = suit === HEARTS;
-    const queenStillOut = !played[makeCard(suit, QUEEN)];
-    const kingOfHeartsStillOut = !played[KING_OF_HEARTS];
+    const queen = makeCard(suit, QUEEN);
+    const queenStillOut = !played[queen] && !hand.includes(queen);
+    const kingOfHeartsStillOut = !played[KING_OF_HEARTS] && !hand.includes(KING_OF_HEARTS);
+    const risk = trickRisk(card, hand, played);
 
     switch (contract) {
       case "tricks":
-        return rank * 2;
+        return risk * 3 + rank * 0.5;
       case "hearts":
-        return heart ? 20 + rank : rank;
+        return heart ? 20 + rank : risk + rank * 0.2;
       case "queens":
         if (rank === QUEEN) return 60;
         if (rank > QUEEN && queenStillOut) return 25 + rank; // a king or ace can catch the queen
-        return rank;
+        return risk + rank * 0.2;
       case "barbu":
         if (card === KING_OF_HEARTS) return 100;
         if (heart && rank === ACE && kingOfHeartsStillOut) return 40; // the ace catches the king
-        return heart ? rank + 5 : rank;
+        return (heart ? 5 : 0) + risk * 0.5 + rank * 0.2;
       case "general":
         if (card === KING_OF_HEARTS) return 100;
         if (rank === QUEEN) return 60;
         if (heart) return 20 + rank;
         if (rank > QUEEN && queenStillOut) return 18 + rank;
-        return rank * 1.5;
+        return risk * 2.5 + rank * 0.5;
       default:
         return rank;
     }
@@ -101,7 +165,7 @@
   };
 
   /** From how many units a player who has taken everything so far is seen as going for the slam. */
-  const SLAM_ALERT = { tricks: 7, general: 9, hearts: 8, queens: 2 };
+  const SLAM_ALERT = { tricks: 7, general: 9, hearts: 8, queens: 3 };
 
   /**
    * The player who is on the way to a slam (has taken every unit so far, and enough of them),
@@ -140,7 +204,7 @@
    * a big swing for the game) or make sure another player does. Returns null when
    * there is nothing special to do and the usual instinct applies.
    */
-  function blockSlam(contract, runner, hand, legal, trick, played) {
+  function blockSlam(contract, runner, me, hand, legal, trick, played, style = NEUTRAL_STYLE) {
     if (trick.length === 0) {
       // Leading: a sure winner stops a slam of tricks right away
       if (contract !== "tricks" && contract !== "general") return null;
@@ -157,16 +221,29 @@
       // thrown where the runner wins, it feeds it.
       if (winning.player === runner || runnerStillToPlay) {
         const safe = legal.filter((card) => !Rules.isPenaltyCard(contract, card));
-        return safe.length > 0 ? maxBy(safe, (card) => danger(contract, card, played)) : null;
+        return safe.length > 0 ? maxBy(safe, (card) => danger(contract, card, played, hand)) : null;
       }
       return null;
     }
 
-    if (winning.player !== runner) return null;
-    // The runner is winning this trick: overtake if that breaks the slam
-    const over = legal.filter((card) => rankOf(card) > rankOf(winning.card));
-    const breaking = over.filter((card) => breaksSlam(contract, cards.concat([card])));
-    return breaking.length > 0 ? minBy(breaking, rankOf) : null;
+    if (winning.player !== runner && !runnerStillToPlay) return null;
+    // Overtake the runner if that breaks the slam: taking the last queen myself costs me
+    // 20 points but saves the others from a -80 slam. Like a real player, as the last chance
+    // (while another player still has to play this trick, they may do it instead), or earlier
+    // when the runner is my rival for the win. The look-ahead may still find other cases.
+    const stillToPlay = [0, 1, 2, 3].filter((p) => p !== me && !trick.some((play) => play.player === p));
+    const lastChance = stillToPlay.every((p) => p === runner);
+    const rival = style.rivals[runner] >= 0.45; // the runner may beat me for the win
+    if (winning.player === runner && (lastChance || rival)) {
+      const over = legal.filter((card) => rankOf(card) > rankOf(winning.card));
+      const breaking = over.filter((card) => breaksSlam(contract, cards.concat([card])));
+      if (breaking.length > 0) return minBy(breaking, rankOf);
+    }
+    // Otherwise never feed the runner: keep my penalty cards out of a trick they may win
+    const safe = legal.filter((card) => !Rules.isPenaltyCard(contract, card));
+    if (safe.length === 0 || safe.length === legal.length) return null;
+    const under = safe.filter((card) => rankOf(card) < rankOf(winning.card));
+    return under.length > 0 ? maxBy(under, rankOf) : minBy(safe, rankOf);
   }
 
   /** How many higher cards of the same suit the other players may still hold. */
@@ -181,36 +258,54 @@
 
   /**
    * Instinct for trick contracts: which card to play from the legal ones.
-   * `context` ({ me, stats }) lets it watch for slams; without it, it plays the plain rules of thumb.
+   * `context` ({ me, stats, style }) lets it watch for slams and play in its own style; without it,
+   * it plays the plain rules of thumb.
    */
   function instinctTrickCard(contract, hand, legal, trick, played, context = null) {
     if (legal.length === 1) return legal[0];
+    const style = (context && context.style) || NEUTRAL_STYLE;
     if (context) {
       const runner = slamRunner(contract, context.stats);
       if (runner === context.me) return goForSlam(contract, hand, legal, trick, played);
       if (runner !== -1) {
-        const block = blockSlam(contract, runner, hand, legal, trick, played);
+        const block = blockSlam(contract, runner, context.me, hand, legal, trick, played, style);
         if (block !== null) return block;
       }
     }
-    if (trick.length === 0) return chooseLead(contract, hand, legal, played);
+    if (trick.length === 0) return chooseLead(contract, hand, legal, played, style);
 
     const ledSuit = suitOf(trick[0].card);
     if (suitOf(legal[0]) !== ledSuit) {
-      // Cannot follow: throw away the card that would cost the most later
-      return maxBy(legal, (card) => danger(contract, card, played) + shortSuitBonus(hand, card));
+      // Cannot follow: throw away the card that would cost the most later, or empty a short
+      // suit when that will let me throw my other bad cards on the next tricks
+      return maxBy(legal, (card) => danger(contract, card, played, hand) +
+        voidValue(contract, hand, card, played) * style.voids);
     }
 
     const winning = Rules.winningPlay(trick);
     const winningRank = rankOf(winning.card);
     const under = legal.filter((card) => rankOf(card) < winningRank);
+    const isLast = trick.length === Rules.PLAYER_COUNT - 1;
+
+    // A penalty card that can go under the winning card is a gift to whoever wins: give it
+    // (the queen of spades under the king).
+    const gifts = under.filter((card) => Rules.isPenaltyCard(contract, card));
+    if (gifts.length > 0) return maxBy(gifts, (card) => danger(contract, card, played, hand));
+
+    // A trick that costs nothing: take it with my highest card to get rid of it
+    // (the ace of spades on a spade trick in the hearts contract, when no heart can fall).
+    const free = legal.filter((card) => !isCostlyToWin(contract, card, trick, hand, played));
+    if (free.length > 0 && (isLast || free.length === legal.length)) {
+      const best = maxBy(free, rankOf);
+      if (rankOf(best) >= style.unloadFrom && (isLast || rankOf(best) > winningRank)) return best;
+    }
+
     if (under.length > 0) {
       // Slip under the winning card with the highest card possible (the 8 under the 10)
       return maxBy(under, rankOf);
     }
 
     // Every card wins for now
-    const isLast = trick.length === Rules.PLAYER_COUNT - 1;
     const notPenalty = legal.filter((card) => !Rules.isPenaltyCard(contract, card));
     const pool = notPenalty.length > 0 ? notPenalty : legal;
     // Last to play: the trick is mine anyway, so get rid of my highest card.
@@ -219,7 +314,7 @@
   }
 
   /** Leading a trick: low cards that others can beat, never a sure winner if avoidable. */
-  function chooseLead(contract, hand, legal, played) {
+  function chooseLead(contract, hand, legal, played, style = NEUTRAL_STYLE) {
     return minBy(legal, (card) => {
       const suit = suitOf(card);
       const rank = rankOf(card);
@@ -232,41 +327,95 @@
       if (higherOut === 0) score += 50; // this card would surely win the trick
       if (card === KING_OF_HEARTS) score += 100;
       else if (Rules.isPenaltyCard(contract, card)) score += rank >= 10 ? 30 : 8;
-      // Barbu: low hearts force the king out when someone else holds it
-      if (contract === "barbu" && suit === HEARTS && !hand.includes(KING_OF_HEARTS) && rank < KING) score -= 3;
+      // Barbu: low hearts force the king out when someone else holds it; with the king, keep off hearts
+      if (contract === "barbu" || contract === "general") {
+        if (suit === HEARTS && !hand.includes(KING_OF_HEARTS) && rank < KING) score -= 3;
+        if (suit === HEARTS && hand.includes(KING_OF_HEARTS) && card !== KING_OF_HEARTS) score += 10;
+        if (card === makeCard(HEARTS, ACE) && !played[KING_OF_HEARTS] && !hand.includes(KING_OF_HEARTS)) score += 40;
+      }
+      // Queens: a king or an ace led while the queen of its suit is out would catch it
+      if ((contract === "queens" || contract === "general") && rank > QUEEN &&
+          !played[makeCard(suit, QUEEN)] && !hand.includes(makeCard(suit, QUEEN))) score += 25;
+      // My own queen: do not lead its suit, let the others lead it and drop it under them
+      if ((contract === "queens" || contract === "general") && hand.includes(makeCard(suit, QUEEN))) score += 6;
+      // Leading from a short suit, I will soon be able to throw my bad cards on the others' tricks
+      score -= voidValue(contract, hand, card, played) * style.voids * 0.6;
       return score;
     });
   }
 
-  /** Small preference for emptying short suits (being out of a suit lets you discard later). */
-  function shortSuitBonus(hand, card) {
-    const length = hand.filter((other) => suitOf(other) === suitOf(card)).length;
-    return (13 - length) * 0.3;
+  /**
+   * Could winning this trick with `card` cost points? Yes when it holds a penalty card, or may
+   * get one from the players still to play: a queen or the barbu slipped under my card, or a
+   * penalty card thrown by someone who has run out of the suit.
+   */
+  function isCostlyToWin(contract, card, trick, hand, played) {
+    if (contract === "tricks" || contract === "general") return true;
+    const cards = trick.map((play) => play.card).concat([card]);
+    if (cards.some((c) => Rules.isPenaltyCard(contract, c))) return true;
+    const toPlay = Rules.PLAYER_COUNT - 1 - trick.length;
+    if (toPlay === 0) return false;
+    const suit = suitOf(trick[0].card);
+    const out = (c) => !played[c] && !hand.includes(c) && !cards.includes(c);
+    if (contract === "queens" && rankOf(card) > QUEEN && out(makeCard(suit, QUEEN))) return true;
+    if (contract === "barbu" && card === makeCard(HEARTS, ACE) && out(KING_OF_HEARTS)) return true;
+    // Discards: when few cards of the suit are left, someone after me may be out of it
+    let left = 0;
+    for (let r = 2; r <= ACE; r++) if (out(makeCard(suit, r))) left += 1;
+    if (left >= toPlay * 3) return false;
+    for (let c = 0; c < 52; c++) if (out(c) && Rules.isPenaltyCard(contract, c)) return true;
+    return false;
+  }
+
+  /**
+   * What emptying the suit of `card` is worth: being out of a suit lets me throw my bad cards
+   * on the others' tricks. It is worth something only when the suit is nearly empty AND I still
+   * hold bad cards elsewhere to throw; with nothing to throw, a void is worthless.
+   */
+  function voidValue(contract, hand, card, played) {
+    const suit = suitOf(card);
+    const length = hand.filter((other) => suitOf(other) === suit).length;
+    if (length > 3) return 0;
+    let toThrow = 0;
+    for (const other of hand) {
+      if (suitOf(other) !== suit) toThrow = Math.max(toThrow, danger(contract, other, played, hand));
+    }
+    // From 0 (nothing worth throwing) to about 12 (a queen or the barbu to throw, a suit of one card)
+    return Math.min(toThrow, 60) / 60 * (4 - length) * 4;
+  }
+
+  /**
+   * In the domino, the cards that placing `card` brings within reach: how many are mine,
+   * how many the others', and whether the very next one is mine.
+   */
+  function dominoReach(hand, card, layout, played) {
+    const suit = suitOf(card);
+    const rank = rankOf(card);
+    const row = layout[suit];
+    let reachable;
+    if (row === null) reachable = Cards.RANKS.filter((r) => r !== rank);
+    else if (rank < row.low) reachable = Cards.RANKS.filter((r) => r < rank);
+    else reachable = Cards.RANKS.filter((r) => r > rank);
+
+    let mine = 0;
+    let others = 0;
+    for (const r of reachable) {
+      const next = makeCard(suit, r);
+      if (hand.includes(next)) mine += 1;
+      else if (!played[next]) others += 1;
+    }
+    const nextIsMine = reachable.some((r) => Math.abs(r - rank) === 1 && hand.includes(makeCard(suit, r)));
+    return { mine, others, nextIsMine };
   }
 
   /** Instinct for the domino: open the way to my own cards, not to the others'. */
   function instinctDominoCard(hand, legal, layout, startRank, played) {
     if (legal.length === 1) return legal[0];
     return maxBy(legal, (card) => {
-      const suit = suitOf(card);
-      const rank = rankOf(card);
-      const row = layout[suit];
-      // Ranks that this card makes reachable
-      let reachable;
-      if (row === null) reachable = Cards.RANKS.filter((r) => r !== rank);
-      else if (rank < row.low) reachable = Cards.RANKS.filter((r) => r < rank);
-      else reachable = Cards.RANKS.filter((r) => r > rank);
-
-      let mine = 0;
-      let others = 0;
-      for (const r of reachable) {
-        const next = makeCard(suit, r);
-        if (hand.includes(next)) mine += 1;
-        else if (!played[next]) others += 1;
-      }
-      // Cards next to this one count more (they are playable right away)
-      const neighbourMine = reachable.some((r) => Math.abs(r - rank) === 1 && hand.includes(makeCard(suit, r)));
-      return mine * 3 - others + (neighbourMine ? 2 : 0);
+      const { mine, others, nextIsMine } = dominoReach(hand, card, layout, played);
+      // Cards next to this one count more (they are playable right away),
+      // and an ace lets me play again at once
+      return mine * 3 - others + (nextIsMine ? 2 : 0) + (rankOf(card) === ACE ? 4 : 0);
     });
   }
 
@@ -317,11 +466,12 @@
   }
 
   /** Plays a trick hand to the end with everybody using their instinct. Returns the points. */
-  function playOutTricks(contract, hands, trick, current, stats, tricksPlayed, played) {
+  function playOutTricks(contract, hands, trick, current, stats, tricksPlayed, played, styles = null) {
     while (true) {
       const hand = hands[current];
       const legal = Rules.legalTrickCards(hand, trick, contract, tricksPlayed);
-      const card = instinctTrickCard(contract, hand, legal, trick, played, { me: current, stats });
+      const style = styles ? styles[current] : NEUTRAL_STYLE;
+      const card = instinctTrickCard(contract, hand, legal, trick, played, { me: current, stats, style });
       hand.splice(hand.indexOf(card), 1);
       played[card] = 1;
       trick.push({ player: current, card });
@@ -413,9 +563,9 @@
       if (tricksPlayed === 13 || Rules.isTrickHandDecided(state.contract, stats)) {
         return Rules.scoreTrickContract(state.contract, stats);
       }
-      return playOutTricks(state.contract, hands, [], winner, stats, tricksPlayed, played);
+      return playOutTricks(state.contract, hands, [], winner, stats, tricksPlayed, played, stylesOf(state));
     }
-    return playOutTricks(state.contract, hands, trick, current, stats, tricksPlayed, played);
+    return playOutTricks(state.contract, hands, trick, current, stats, tricksPlayed, played, stylesOf(state));
   }
 
   /**
@@ -430,6 +580,7 @@
     const samples = Math.max(12, Math.round((options.rollouts || DEFAULT_ROLLOUTS) / legal.length));
     const weights = opponentWeights(state.totals, me);
     const confidence = options.confidence ?? CONFIDENCE;
+    const margin = options.margin ?? ODD_MOVE_MARGIN;
 
     // Each card is compared with the instinct's choice on the same imagined deals.
     // A card only replaces the instinct when it is better by more than the noise of
@@ -451,9 +602,11 @@
       if (card === instinct) return [card, 0];
       const mean = sums.get(card) / samples;
       const variance = Math.max(0, squares.get(card) / samples - mean * mean);
-      return [card, mean + confidence * Math.sqrt(variance / samples)]; // pessimistic estimate
+      const penalty = isOddMove(state, me, card, legal) ? margin : 0;
+      return [card, mean + confidence * Math.sqrt(variance / samples) + penalty]; // pessimistic estimate
     }));
-    return pickNearBest(legal, (card) => scores.get(card), options.tolerance ?? TOLERANCE, random);
+    const variety = styleFor(state, me).variety;
+    return pickNearBest(legal, (card) => scores.get(card), (options.tolerance ?? TOLERANCE) * variety, random);
   }
 
   /**
@@ -475,31 +628,132 @@
     return close[close.length - 1];
   }
 
+  // ===========================================================================
+  // Common sense: moves a player who knows the Barbu would call nonsense
+  // ===========================================================================
+
+  /** Contracts where every trick taken costs points. */
+  const EVERY_TRICK_COSTS = ["tricks", "general"];
+
+  /** Is `card` still in another player's hand (not played, not mine)? */
+  function isOut(card, hand, played) {
+    return !played[card] && !hand.includes(card);
+  }
+
+  /** A card a good player wants to get rid of as soon as they can throw it away. */
+  function isBurden(contract, card, hand, played) {
+    const rank = rankOf(card);
+    const heart = suitOf(card) === HEARTS;
+    const catchesBarbu = heart && rank === ACE && isOut(KING_OF_HEARTS, hand, played);
+    switch (contract) {
+      case "tricks": return rank >= QUEEN;
+      case "hearts": return heart && rank >= 10;
+      case "queens": return rank === QUEEN;
+      case "barbu": return card === KING_OF_HEARTS || catchesBarbu;
+      case "general": return card === KING_OF_HEARTS || rank === QUEEN || (heart && rank >= 10);
+      default: return false;
+    }
+  }
+
+  /** Leading this card is asking to take a trick that costs points. */
+  function isCostlyLead(contract, card, hand, played) {
+    const rank = rankOf(card);
+    const heart = suitOf(card) === HEARTS;
+    const likelyWinner = higherStillOut(card, hand, played) <= 1;
+    const queenOut = isOut(makeCard(suitOf(card), QUEEN), hand, played);
+    switch (contract) {
+      case "tricks": return rank >= QUEEN && likelyWinner;
+      case "hearts": return heart && rank >= 10 && likelyWinner;
+      case "queens": return rank === QUEEN || (rank > QUEEN && queenOut);
+      case "barbu": return card === KING_OF_HEARTS || (heart && rank === ACE && isOut(KING_OF_HEARTS, hand, played));
+      case "general":
+        return (rank >= QUEEN && likelyWinner) || card === KING_OF_HEARTS || rank === QUEEN ||
+          (rank > QUEEN && queenOut) || (heart && rank >= 10 && likelyWinner);
+      default: return false;
+    }
+  }
+
+  /** Would winning the current trick with `card` cost points (now, or by what may still fall)? */
+  function isCostlyWin(contract, card, trick, hand, played) {
+    if (EVERY_TRICK_COSTS.includes(contract)) return true;
+    const cards = trick.map((play) => play.card).concat([card]);
+    if (cards.some((c) => Rules.isPenaltyCard(contract, c))) return true;
+    if (trick.length === Rules.PLAYER_COUNT - 1) return false; // last to play: nothing more can fall
+    // Players after me must follow suit: they may slip the queen or the king of hearts under my card
+    if (contract === "queens") return rankOf(card) > QUEEN && isOut(makeCard(suitOf(card), QUEEN), hand, played);
+    if (contract === "barbu") return card === makeCard(HEARTS, ACE) && isOut(KING_OF_HEARTS, hand, played);
+    return false;
+  }
+
+  /**
+   * Moves that look like nonsense to a player who knows the game:
+   *  - leading a card that will take a costly trick (a king in "tricks", the queen in "queens",
+   *    the ace of hearts while the barbu is out...) while a harmless lead is available;
+   *  - going over the winning card, when the trick costs points, while you could slip under it;
+   *  - keeping a burden (a queen, the barbu, a high heart...) when you cannot follow suit and
+   *    could throw it away;
+   *  - in the domino, opening a suit only for the others while you could open your own cards.
+   * The slam watch (taking on purpose to stop a grand slam) is never called nonsense.
+   */
+  function isOddMove(state, me, card, legal) {
+    const hand = state.hands[me];
+    const played = new Array(52).fill(0);
+    for (const c of state.playedCards) played[c] = 1;
+
+    if (state.contract === "domino") {
+      const opens = (c) => dominoReach(hand, c, state.layout, played);
+      const mine = opens(card);
+      return mine.mine === 0 && mine.others > 0 && legal.some((other) => opens(other).mine > 0);
+    }
+    if (slamRunner(state.contract, state.stats) !== -1) return false;
+
+    const trick = state.trick;
+    if (trick.length === 0) {
+      const costly = (c) => isCostlyLead(state.contract, c, hand, played);
+      return costly(card) && legal.some((other) => !costly(other));
+    }
+    const ledSuit = suitOf(trick[0].card);
+    if (suitOf(card) !== ledSuit) {
+      const burden = (c) => isBurden(state.contract, c, hand, played);
+      return !burden(card) && legal.some(burden);
+    }
+    const winningRank = rankOf(Rules.winningPlay(trick).card);
+    return rankOf(card) > winningRank && legal.some((other) => rankOf(other) < winningRank) &&
+      isCostlyWin(state.contract, card, trick, hand, played);
+  }
+
   function instinctFor(state, me, legal) {
     const played = new Array(52).fill(0);
     for (const c of state.playedCards) played[c] = 1;
     if (state.contract === "domino") {
       return instinctDominoCard(state.hands[me], legal, state.layout, state.dominoStart, played);
     }
-    return instinctTrickCard(state.contract, state.hands[me], legal, state.trick, played, { me, stats: state.stats });
+    const style = styleFor(state, me);
+    return instinctTrickCard(state.contract, state.hands[me], legal, state.trick, played, { me, stats: state.stats, style });
   }
 
   // ===========================================================================
   // Choosing the contract
   // ===========================================================================
 
+  /** How many imagined deals of the other cards are played out to judge each contract. */
+  const CONTRACT_SAMPLES = 160;
+
   /**
    * Estimates each available contract with this hand by playing it out against
    * many random deals of the other cards, and picks the one that suits the hand best.
+   * Every contract (and every domino starting rank) is tried on the same deals, so they are
+   * compared on equal terms rather than on the luck of different deals.
    * Returns { contract, dominoStart, estimates } (estimates: average result per contract).
    */
   function chooseContract(state, options = {}) {
     const me = state.announcer;
     const random = options.random || Cards.createRng(Cards.randomSeed());
-    const samples = options.samples || 40;
+    const samples = options.samples || CONTRACT_SAMPLES;
     const weights = opponentWeights(state.totals, me);
     const myHand = state.hands[me];
     const leader = Rules.nextPlayer(me);
+    const styles = stylesOf(state);
     const estimates = {};
     let dominoStart = null;
 
@@ -512,25 +766,23 @@
       for (let p = 0; p < 4; p++) if (p !== me) hands[p] = rest.slice(index * 13, (index += 1) * 13);
       return hands;
     };
-    const average = (count, run) => {
+    const deals = Array.from({ length: samples }, randomDeal);
+    const average = (run) => {
       let sum = 0;
-      for (let i = 0; i < count; i++) sum += utility(run(randomDeal()), me, weights);
-      return sum / count;
+      for (const hands of deals) sum += utility(run(hands.map((hand) => hand.slice())), me, weights);
+      return sum / deals.length;
     };
 
     for (const contract of Game.availableContracts(state, me)) {
       if (contract === "domino") {
-        // Find the starting rank that suits this hand: every rank is tried on the same deals
-        const dominoRun = (rank) => (hands) =>
-          playOutDomino(hands, Rules.emptyLayout(), rank, leader, [], new Array(52).fill(0));
-        const trialDeals = Array.from({ length: Math.max(8, Math.round(samples / 2)) }, randomDeal);
-        dominoStart = minBy(Cards.RANKS, (rank) => trialDeals.reduce((sum, hands) =>
-          sum + utility(dominoRun(rank)(hands.map((hand) => hand.slice())), me, weights), 0));
-        const bestRank = dominoStart;
-        estimates.domino = average(samples, dominoRun(bestRank));
+        // Find the starting rank that suits this hand best
+        const byRank = new Map(Cards.RANKS.map((rank) => [rank, average((hands) =>
+          playOutDomino(hands, Rules.emptyLayout(), rank, leader, [], new Array(52).fill(0)))]));
+        dominoStart = minBy(Cards.RANKS, (rank) => byRank.get(rank));
+        estimates.domino = byRank.get(dominoStart);
       } else {
-        estimates[contract] = average(samples, (hands) =>
-          playOutTricks(contract, hands, [], leader, Rules.emptyStats(), 0, new Array(52).fill(0)));
+        estimates[contract] = average((hands) =>
+          playOutTricks(contract, hands, [], leader, Rules.emptyStats(), 0, new Array(52).fill(0), styles));
       }
     }
 
@@ -562,6 +814,6 @@
   return {
     DEFAULT_ROLLOUTS,
     chooseCard, chooseContract,
-    instinctTrickCard, instinctDominoCard, danger, imagineHands, rollout, slamRunner,
+    instinctTrickCard, instinctDominoCard, danger, styleFor, voidValue, imagineHands, rollout, slamRunner, isOddMove,
   };
 });

@@ -1,11 +1,34 @@
 # Changelog
 
+## 1.1.4
+
+The opponents play like experienced players, in every contract:
+
+- They give their queen or their high hearts away under a higher card, take the tricks that cost
+  nothing with their high cards, lead from short suits to throw their bad cards later, and never
+  lead a king or an ace that would catch a queen or the barbu.
+- A move that a player who knows the Barbu would call nonsense (leading a sure winner, going over
+  the winning card while it could slip under, keeping a queen it could throw away, opening the
+  domino only for the others...) is only played when it is clearly worth it.
+- Their way of playing adapts to the game: far behind near the end, they take risks (voids to
+  throw bad cards, high cards dumped sooner, less predictable moves); in the lead, they play
+  safe and steady.
+- Their discards depend on the hand: emptying a short suit is only worth it when they still hold
+  a bad card to throw later.
+- Slams: they only worry once a player has taken three queens (or most of the tricks or hearts),
+  never slip a penalty card under that player's card, and sacrifice themselves (taking the last
+  queen rather than let a player get all four) as the last chance — a player still to play may
+  do it instead — or earlier when the player going for it is their rival for the win.
+
 ## 1.1.3
 
 - The opponents' cards face them: upside down opposite, a quarter turn on the sides.
 - Fixed: leaving the table during the dealing scene left the deck, the cards or the sorting
   panel on screen at the next game; the deck no longer spins the long way round between players.
 - Fixed: the cards looked stretched and blurred while being shuffled; the shuffle now moves them flat.
+- The AI no longer makes moves that look senseless when tricks cost points (leading a king, or
+  going over the winning card while it could slip under), unless it is clearly worth it.
+- The AI chooses its contract more steadily: every contract is tried on the same 160 imagined deals.
 
 ## 1.1.2
 

@@ -203,24 +203,39 @@ voir n'arrive sur son appareil : impossible de tricher en fouillant la page.
 
 Les adversaires fonctionnent en deux étages ([`web/js/ai.js`](web/js/ai.js)) :
 
-1. **L'instinct** : des réflexes de bon joueur de club. Jouer la plus forte carte qui reste sous
-   celle qui gagne (le 8 sous le 10, en gardant le 2 pour plus tard), se défausser de la carte la
-   plus dangereuse quand on n'a plus la couleur, entamer petit, ouvrir le domino vers ses propres cartes.
+1. **L'instinct** : des réflexes de joueur expérimenté. Jouer la plus forte carte qui reste sous
+   celle qui gagne (le 8 sous le 10, en gardant le 2 pour plus tard), glisser sa dame sous une carte
+   plus forte, prendre avec une grosse carte un pli qui ne coûte rien pour s'en débarrasser, se
+   défausser de la carte la plus dangereuse quand on n'a plus la couleur, entamer petit dans une
+   couleur courte, ne jamais entamer un roi qui ramasserait une dame, ouvrir le domino vers ses
+   propres cartes.
    Elle **surveille aussi les chelems** : quand un joueur a pris toutes les dames, tous les cœurs ou
    tous les plis jusque-là, il continue sur sa lancée et les autres tentent de l'arrêter : en prendre
    une part eux-mêmes, ou jeter leurs cartes à points sur le pli d'un autre plutôt que sur le sien.
+   Ils savent même se sacrifier : prendre la dernière dame coûte 20 points, mais évite -80 à un autre.
+   Comme un vrai joueur, ils le font en dernier recours, pas dès les premières dames, et laissent
+   faire un joueur qui doit encore jouer dans le pli.
+   Leur **façon de jouer s'adapte à la partie** : loin derrière en fin de partie, ils prennent des
+   risques (se couper pour se défausser, lâcher leurs grosses cartes plus tôt, coups moins
+   prévisibles) ; en tête, ils jouent la sécurité. Ils se sacrifient plus tôt quand celui qui vise
+   le chelem est leur rival pour la victoire. Ils ne cherchent à se couper que s'il leur reste une
+   mauvaise carte à jeter.
 2. **L'anticipation (Monte Carlo)** : l'IA ne voit pas vos cartes, alors elle imagine de nombreuses
    donnes compatibles avec tout ce qu'elle sait : les cartes déjà jouées, les couleurs qu'un joueur
    n'a plus, les passes au domino. Pour chaque carte possible, elle joue la fin de la manche dans
    chacune de ces donnes et compare avec son instinct. Elle ne change d'avis que si l'écart dépasse
-   la part de chance de la simulation.
+   la part de chance de la simulation. Un coup qu'un joueur qui connaît le Barbu trouverait absurde,
+   dans n'importe quel contrat (entamer une carte maîtresse, passer au-dessus de la carte qui gagne
+   alors qu'elle pouvait passer dessous, garder une dame qu'elle pouvait jeter...), doit rapporter
+   nettement plus, au moins 15 points, sinon il est écarté.
 
 Son objectif n'est pas seulement « peu de points pour moi », mais *mes points moins ceux des autres*,
 avec plus de poids sur celui qui mène la partie. C'est ce qui la pousse à sacrifier quelques points
 pour gêner le premier, ou à prendre un pli pour casser un grand chelem.
 
 Le contrat se choisit de la même façon : chaque contrat encore disponible est joué contre de
-nombreuses donnes au hasard, puis comparé à ce qu'obtiendrait une main moyenne.
+nombreuses donnes au hasard (les mêmes pour tous les contrats, pour les comparer équitablement),
+puis comparé à ce qu'obtiendrait une main moyenne.
 
 `node scripts/ai_benchmark.js` le mesure : l'IA complète marque nettement moins de points que des
 joueurs qui ne suivent que leur instinct, dans tous les contrats.

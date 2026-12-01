@@ -62,22 +62,26 @@ test("the full AI does better than players who only follow their instinct", () =
     const legal = Game.legalCards(state);
     const played = new Array(52).fill(0);
     for (const card of state.playedCards) played[card] = 1;
-    return AI.instinctTrickCard(state.contract, state.hands[state.current], legal, state.trick, played);
+    const context = { me: state.current, stats: state.stats };
+    return AI.instinctTrickCard(state.contract, state.hands[state.current], legal, state.trick, played, context);
   };
   let ai = 0;
   let others = 0;
-  for (let seed = 1; seed <= 12; seed++) {
-    const state = Game.createGame({ seed, firstAnnouncer: seed % 4 });
-    Game.startAnnouncing(state);
-    Game.announce(state, "queens");
-    const random = Cards.createRng(seed);
-    while (state.phase !== "handOver") {
-      if (state.phase === "trickEnd") { Game.collectTrick(state); continue; }
-      const card = state.current === 0 ? AI.chooseCard(state, { random, rollouts: 300 }) : instinct(state);
-      Game.playCard(state, card);
+  // Every seat in turn plays with the full AI, so that no one keeps the good hands
+  for (let seed = 1; seed <= 6; seed++) {
+    for (let seat = 0; seat < 4; seat++) {
+      const state = Game.createGame({ seed, firstAnnouncer: seed % 4 });
+      Game.startAnnouncing(state);
+      Game.announce(state, "queens");
+      const random = Cards.createRng(seed * 4 + seat);
+      while (state.phase !== "handOver") {
+        if (state.phase === "trickEnd") { Game.collectTrick(state); continue; }
+        const card = state.current === seat ? AI.chooseCard(state, { random, rollouts: 300 }) : instinct(state);
+        Game.playCard(state, card);
+      }
+      ai += state.handPoints[seat];
+      others += (state.handPoints.reduce((a, b) => a + b, 0) - state.handPoints[seat]) / 3;
     }
-    ai += state.handPoints[0];
-    others += (state.handPoints[1] + state.handPoints[2] + state.handPoints[3]) / 3;
   }
   assert.ok(ai < others, `AI ${ai} should be below the others' average ${others}`);
 });
@@ -106,6 +110,8 @@ const noStats = () => ({ tricks: [0, 0, 0, 0], hearts: [0, 0, 0, 0], queens: [0,
 test("slam watch: a player who has taken everything so far is spotted", () => {
   const stats = noStats();
   stats.queens[1] = 2;
+  assert.equal(AI.slamRunner("queens", stats), -1, "two queens: too early to worry");
+  stats.queens[1] = 3;
   assert.equal(AI.slamRunner("queens", stats), 1);
   stats.queens[3] = 1;
   assert.equal(AI.slamRunner("queens", stats), -1, "two players have queens: no slam possible");
@@ -139,4 +145,92 @@ test("slam watch: never throw the last queen on a trick the runner is winning", 
   const trick = [{ player: 1, card: makeCard(CLUBS, ACE) }];
   const card = AI.instinctTrickCard("queens", hand, hand, trick, new Array(52).fill(0), { me: 2, stats });
   assert.notEqual(card, makeCard(DIAMONDS, QUEEN));
+});
+
+test("the AI does not lead a lone king when avoiding tricks while it holds low cards", () => {
+  // Seed 1, three tricks played by instinct: the player on lead holds the king of diamonds alone
+  const state = Game.createGame({ seed: 1 });
+  Game.startAnnouncing(state);
+  Game.announce(state, "tricks");
+  const nothingPlayed = new Array(52).fill(0);
+  for (let k = 0; k < 4; k++) {
+    if (state.phase === "trickEnd") Game.collectTrick(state);
+    const card = AI.instinctTrickCard("tricks", state.hands[state.current], Game.legalCards(state), state.trick, nothingPlayed);
+    Game.playCard(state, card);
+  }
+  if (state.phase === "trickEnd") Game.collectTrick(state);
+  for (let k = 1; k <= 5; k++) {
+    const card = AI.chooseCard(state, { random: Cards.createRng(k) });
+    assert.ok(Cards.rankOf(card) < QUEEN, `led ${Cards.rankOf(card)}`);
+  }
+});
+
+test("as the last chance, the AI takes the last queen itself rather than let a player make the slam", () => {
+  // Player 1 has taken the three other queens. Player 2 leads the last one, player 0 plays low,
+  // player 1 covers with the king: player 3, last to play, sacrifices the ace.
+  const stats = { tricks: [0, 3, 0, 0], hearts: [0, 0, 0, 0], queens: [0, 3, 0, 0], barbu: -1 };
+  const trick = [{ player: 2, card: makeCard(SPADES, QUEEN) }, { player: 0, card: makeCard(SPADES, 3) },
+    { player: 1, card: makeCard(SPADES, KING) }];
+  const hand = [makeCard(SPADES, ACE), makeCard(SPADES, 2), makeCard(DIAMONDS, 6)];
+  const legal = [makeCard(SPADES, ACE), makeCard(SPADES, 2)];
+  const card = AI.instinctTrickCard("queens", hand, legal, trick, new Array(52).fill(0), { me: 3, stats });
+  assert.equal(card, makeCard(SPADES, ACE));
+});
+
+test("while another player can still do it, the AI does not rush to sacrifice", () => {
+  const stats = { tricks: [0, 3, 0, 0], hearts: [0, 0, 0, 0], queens: [0, 3, 0, 0], barbu: -1 };
+  const trick = [{ player: 2, card: makeCard(SPADES, QUEEN) }, { player: 1, card: makeCard(SPADES, KING) }];
+  const hand = [makeCard(SPADES, ACE), makeCard(SPADES, 2), makeCard(DIAMONDS, 6)];
+  const legal = [makeCard(SPADES, ACE), makeCard(SPADES, 2)];
+  const card = AI.instinctTrickCard("queens", hand, legal, trick, new Array(52).fill(0), { me: 3, stats });
+  assert.equal(card, makeCard(SPADES, 2), "player 0 plays after me and may take it");
+});
+
+test("the AI never slips its queen under the card of a player going for the queens slam", () => {
+  const stats = { tricks: [0, 3, 0, 0], hearts: [0, 0, 0, 0], queens: [0, 3, 0, 0], barbu: -1 };
+  const trick = [{ player: 1, card: makeCard(CLUBS, KING) }];
+  const hand = [makeCard(CLUBS, QUEEN), makeCard(CLUBS, 3), makeCard(DIAMONDS, 6)];
+  const legal = [makeCard(CLUBS, QUEEN), makeCard(CLUBS, 3)];
+  const card = AI.instinctTrickCard("queens", hand, legal, trick, new Array(52).fill(0), { me: 2, stats });
+  assert.equal(card, makeCard(CLUBS, 3));
+});
+
+test("with nothing to lose, the AI gets rid of its high cards: the last player takes a clean trick", () => {
+  // Hearts contract, a spade trick with no heart in it: winning it costs nothing
+  const trick = [{ player: 0, card: makeCard(SPADES, 5) }, { player: 1, card: makeCard(SPADES, 9) },
+    { player: 2, card: makeCard(SPADES, 3) }];
+  const hand = [makeCard(SPADES, ACE), makeCard(SPADES, 4), makeCard(HEARTS, 2)];
+  const legal = [makeCard(SPADES, ACE), makeCard(SPADES, 4)];
+  assert.equal(AI.instinctTrickCard("hearts", hand, legal, trick, new Array(52).fill(0)), makeCard(SPADES, ACE));
+});
+
+test("the AI gives its queen away under a higher card", () => {
+  const trick = [{ player: 0, card: makeCard(SPADES, KING) }];
+  const hand = [makeCard(SPADES, QUEEN), makeCard(SPADES, 4), makeCard(HEARTS, 2)];
+  const legal = [makeCard(SPADES, QUEEN), makeCard(SPADES, 4)];
+  assert.equal(AI.instinctTrickCard("queens", hand, legal, trick, new Array(52).fill(0)), makeCard(SPADES, QUEEN));
+});
+
+test("the style adapts to the game: bold when far behind near the end, steady in the lead", () => {
+  const state = Game.createGame({ seed: 3 });
+  state.totals = [300, 40, 120, 150];
+  state.handIndex = 20;
+  const behind = AI.styleFor(state, 0);
+  const leading = AI.styleFor(state, 1);
+  assert.ok(behind.voids > leading.voids && behind.variety > leading.variety);
+  assert.ok(behind.unloadFrom < leading.unloadFrom);
+  assert.ok(behind.rivals[1] > behind.rivals[3], "the leader is the main rival");
+});
+
+test("the discard: a short suit is only emptied when there is a bad card left to throw later", () => {
+  const trick = [{ player: 0, card: makeCard(CLUBS, 5) }];
+  const style = { voids: 1, unloadFrom: 12, variety: 1, rivals: [0, 1 / 3, 1 / 3, 1 / 3] };
+  // Nothing dangerous to throw later: keep the lone 3 of diamonds, throw the higher spade
+  const calm = [makeCard(DIAMONDS, 3), makeCard(SPADES, 10), makeCard(SPADES, 2), makeCard(SPADES, 3)];
+  assert.equal(AI.instinctTrickCard("queens", calm, calm, trick, new Array(52).fill(0), { me: 1, stats: noStats(), style }),
+    makeCard(SPADES, 10));
+  // The queen of spades guarded by small spades: the void in diamonds is worth more now
+  const loaded = [makeCard(DIAMONDS, 3), makeCard(SPADES, 9), makeCard(SPADES, QUEEN), makeCard(SPADES, 2)];
+  const value = (hand) => AI.voidValue("queens", hand, makeCard(DIAMONDS, 3), new Array(52).fill(0));
+  assert.ok(value(loaded) > value(calm) * 3, "a void is worth much more with a queen to throw");
 });
