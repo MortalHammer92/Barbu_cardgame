@@ -227,7 +227,9 @@ Les adversaires fonctionnent en deux étages ([`web/js/ai.js`](web/js/ai.js)) :
    la part de chance de la simulation. Un coup qu'un joueur qui connaît le Barbu trouverait absurde,
    dans n'importe quel contrat (entamer une carte maîtresse, passer au-dessus de la carte qui gagne
    alors qu'elle pouvait passer dessous, garder une dame qu'elle pouvait jeter...), doit rapporter
-   nettement plus, au moins 15 points, sinon il est écarté.
+   nettement plus, au moins 15 points, sinon il est écarté. Et une règle de la maison n'est jamais
+   enfreinte : quand on n'a plus la couleur, une carte à points part (un cœur aux Cœurs, une dame,
+   le barbu), sauf vers un joueur qui vise le chelem.
 
 Son objectif n'est pas seulement « peu de points pour moi », mais *mes points moins ceux des autres*,
 avec plus de poids sur celui qui mène la partie. C'est ce qui la pousse à sacrifier quelques points
@@ -239,6 +241,13 @@ puis comparé à ce qu'obtiendrait une main moyenne.
 
 `node scripts/ai_benchmark.js` le mesure : l'IA complète marque nettement moins de points que des
 joueurs qui ne suivent que leur instinct, dans tous les contrats.
+
+`node scripts/ai_audit.js` vérifie qu'elle joue *avec bon sens* : 100 situations de jeu (entames,
+fournir, défausses, chelems, domino), chacune avec le coup qu'un joueur expérimenté jouerait ou ne
+jouerait jamais, rejouées avec les cartes cachées distribuées autrement à chaque fois. Ajoutez
+`--verbose` pour voir chaque situation. Quelques-unes sont marquées « debated » : des coups qui
+peuvent surprendre mais que le calcul justifie (lâcher un As seul sur un pli bon marché plutôt
+que sur un pli chargé plus tard).
 
 ## Fabriquer l'appli soi-même
 
@@ -287,7 +296,7 @@ barbu/               côté bureau : sauvegarde, installation et désinstallatio
 installer/           la fenêtre d'installation Windows et installer.sh pour Linux
 tests/               règles, partie, IA, vues en ligne, traductions (node --test) ; côté bureau et
                      un vrai navigateur qui joue (pytest + Playwright), y compris une table en ligne
-scripts/             fabrication, préparation Android, banc d'essai de l'IA, logo
+scripts/             fabrication, préparation Android, banc d'essai et audit de l'IA, logo
 ```
 
 Tests : `node --test "tests/*.test.js"` et `python -m pytest -q`

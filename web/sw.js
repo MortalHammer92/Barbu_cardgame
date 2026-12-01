@@ -6,7 +6,7 @@
  * again in the background so the next visit gets the new version. The images of card faces and
  * backs are cached the first time they are shown.
  */
-const CACHE = "barbu-v1.1.4";
+const CACHE = "barbu-v1.1.5";
 
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",

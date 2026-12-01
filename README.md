@@ -224,7 +224,9 @@ The computer players work in two layers ([`web/js/ai.js`](web/js/ai.js)):
    difference is bigger than the luck of the simulation. A move that a player who knows the Barbu
    would call nonsense, in any contract (leading a sure winner, going over the winning card when
    it could slip under, keeping a queen it could throw away...), must win clearly more — at least
-   15 points — or it is left aside.
+   15 points — or it is left aside. And one house rule is never broken: out of the suit, a
+   penalty card goes (a heart in "hearts", a queen, the barbu), except to a player going for a
+   slam.
 
 The result it aims for is not just "few points for me": it is *my points minus the others'*,
 with more weight on whoever leads the game. That is what makes it sacrifice a few points to hurt
@@ -236,6 +238,12 @@ and compared with what an average hand would get.
 
 `node scripts/ai_benchmark.js` measures it: the full AI scores clearly below players using
 the instinct alone in every contract.
+
+`node scripts/ai_audit.js` checks that it plays *sensibly*: 100 table situations (leads,
+following suit, discards, slams, domino), each with the move an experienced player would make
+or never make, played with the hidden cards dealt differently each time. Add `--verbose` to see
+every situation. A few are marked as debated: moves a player might find odd, which the
+look-ahead justifies (dumping a lone ace on a cheap trick rather than on a full one later).
 
 ## Build it yourself
 
@@ -284,7 +292,7 @@ barbu/               desktop side: save file, Windows install and uninstall, the
 installer/           the Windows installer window and the Linux installer.sh
 tests/               rules, game, AI, online views, translations (node --test); desktop side and
                      a real browser playing (pytest + Playwright), including an online table
-scripts/             build, Android setup, AI benchmark, logo
+scripts/             build, Android setup, AI benchmark and audit, logo
 ```
 
 Tests: `node --test "tests/*.test.js"` and `python -m pytest -q`

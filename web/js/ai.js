@@ -47,6 +47,13 @@
    */
   const ODD_MOVE_MARGIN = 15;
 
+  /**
+   * A move other than the instinct's must look at least this much better (in points) to be
+   * preferred. When the look-ahead finds all the discards equal, the experienced player's habit
+   * (throw the heart, keep the small exit card) wins instead of a random pick among them.
+   */
+  const INSTINCT_PREFERENCE = 1;
+
   /** Moves within this many points of the best one may be chosen too, to stay unpredictable. */
   const TOLERANCE = 1.5;
 
@@ -276,9 +283,11 @@
 
     const ledSuit = suitOf(trick[0].card);
     if (suitOf(legal[0]) !== ledSuit) {
-      // Cannot follow: throw away the card that would cost the most later, or empty a short
-      // suit when that will let me throw my other bad cards on the next tricks
-      return maxBy(legal, (card) => danger(contract, card, played, hand) +
+      // Cannot follow: a penalty card always goes (the rule of the house), otherwise throw away
+      // the card that would cost the most later, or empty a short suit when that will let me
+      // throw my other bad cards on the next tricks
+      const penalties = legal.filter((card) => mustGo(contract, card));
+      return maxBy(penalties.length > 0 ? penalties : legal, (card) => danger(contract, card, played, hand) +
         voidValue(contract, hand, card, played) * style.voids);
     }
 
@@ -574,7 +583,7 @@
    */
   function chooseCard(state, options = {}) {
     const me = state.current;
-    const legal = Game.legalCards(state);
+    const legal = mustThrowPenalty(state, me, Game.legalCards(state));
     if (legal.length === 1) return legal[0];
     const random = options.random || Cards.createRng(Cards.randomSeed());
     const samples = Math.max(12, Math.round((options.rollouts || DEFAULT_ROLLOUTS) / legal.length));
@@ -603,7 +612,8 @@
       const mean = sums.get(card) / samples;
       const variance = Math.max(0, squares.get(card) / samples - mean * mean);
       const penalty = isOddMove(state, me, card, legal) ? margin : 0;
-      return [card, mean + confidence * Math.sqrt(variance / samples) + penalty]; // pessimistic estimate
+      // Pessimistic estimate, so that a lucky simulation does not overrule the instinct
+      return [card, mean + confidence * Math.sqrt(variance / samples) + penalty + INSTINCT_PREFERENCE];
     }));
     const variety = styleFor(state, me).variety;
     return pickNearBest(legal, (card) => scores.get(card), (options.tolerance ?? TOLERANCE) * variety, random);
@@ -689,11 +699,14 @@
    * Moves that look like nonsense to a player who knows the game:
    *  - leading a card that will take a costly trick (a king in "tricks", the queen in "queens",
    *    the ace of hearts while the barbu is out...) while a harmless lead is available;
-   *  - going over the winning card, when the trick costs points, while you could slip under it;
+   *  - going over the winning card, when the trick costs points, while you could slip under it,
+   *    or with a king or an ace when a small card would leave the trick to the players after you;
    *  - keeping a burden (a queen, the barbu, a high heart...) when you cannot follow suit and
    *    could throw it away;
    *  - in the domino, opening a suit only for the others while you could open your own cards.
-   * The slam watch (taking on purpose to stop a grand slam) is never called nonsense.
+   *  - winning a trick with my own penalty card (the barbu over a small heart) when I need not;
+   *  - while a player goes for a slam, throwing them a penalty card. Taking on purpose to stop
+   *    the slam is never called nonsense.
    */
   function isOddMove(state, me, card, legal) {
     const hand = state.hands[me];
@@ -705,9 +718,15 @@
       const mine = opens(card);
       return mine.mine === 0 && mine.others > 0 && legal.some((other) => opens(other).mine > 0);
     }
-    if (slamRunner(state.contract, state.stats) !== -1) return false;
-
     const trick = state.trick;
+    const runner = slamRunner(state.contract, state.stats);
+    if (runner !== -1) {
+      // Fighting a slam, sacrifices are fine; feeding the runner a penalty card is not
+      if (runner === me || trick.length === 0 || !Rules.isPenaltyCard(state.contract, card)) return false;
+      const runnerWins = Rules.winningPlay(trick).player === runner || !trick.some((play) => play.player === runner);
+      return runnerWins && legal.some((other) => !Rules.isPenaltyCard(state.contract, other));
+    }
+
     if (trick.length === 0) {
       const costly = (c) => isCostlyLead(state.contract, c, hand, played);
       return costly(card) && legal.some((other) => !costly(other));
@@ -718,8 +737,44 @@
       return !burden(card) && legal.some(burden);
     }
     const winningRank = rankOf(Rules.winningPlay(trick).card);
-    return rankOf(card) > winningRank && legal.some((other) => rankOf(other) < winningRank) &&
-      isCostlyWin(state.contract, card, trick, hand, played);
+    if (rankOf(card) <= winningRank || !isCostlyWin(state.contract, card, trick, hand, played)) return false;
+    // Taking my own penalty card (the barbu over a small heart) while I could keep it
+    if (Rules.isPenaltyCard(state.contract, card) && legal.some((other) => !Rules.isPenaltyCard(state.contract, other))) {
+      return true;
+    }
+    if (legal.some((other) => rankOf(other) < winningRank)) return true; // could slip under
+    // Not last to play: a high card takes the trick for sure, a small one may be beaten after me
+    const isLast = trick.length === Rules.PLAYER_COUNT - 1;
+    return !isLast && rankOf(card) >= QUEEN && legal.some((other) => rankOf(other) < QUEEN);
+  }
+
+  /**
+   * The rule of the house: a player who cannot follow suit and holds a penalty card (a heart
+   * in "hearts", a queen, the barbu...) throws one, whatever the look-ahead thinks (see `mustGo`).
+   * The only exception is a slam in progress: the penalty card must not go to the player going
+   * for it.
+   */
+  function mustThrowPenalty(state, me, legal) {
+    const trick = state.trick;
+    if (state.contract === "domino" || !trick || trick.length === 0) return legal;
+    if (suitOf(legal[0]) === suitOf(trick[0].card)) return legal; // following suit
+    const runner = slamRunner(state.contract, state.stats);
+    if (runner !== -1 && runner !== me) {
+      const runnerMayWin = Rules.winningPlay(trick).player === runner || !trick.some((play) => play.player === runner);
+      if (runnerMayWin) return legal;
+    }
+    const penalties = legal.filter((card) => mustGo(state.contract, card));
+    return penalties.length > 0 ? penalties : legal;
+  }
+
+  /**
+   * The penalty cards that must go when you cannot follow suit. In the general only the barbu
+   * and the queens must: a heart (5 points) may wait, as dumping a lone ace that would take a
+   * full trick later can be wiser.
+   */
+  function mustGo(contract, card) {
+    if (!Rules.isPenaltyCard(contract, card)) return false;
+    return contract !== "general" || suitOf(card) !== HEARTS || card === KING_OF_HEARTS;
   }
 
   function instinctFor(state, me, legal) {

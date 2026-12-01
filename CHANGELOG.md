@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.5
+
+An audit of the opponents on 100 table situations (`node scripts/ai_audit.js`): every contract,
+leads, following suit, discards, slams and domino, each with the move an experienced player
+would make. Mistakes found in 1.1.4: 19 out of 1000 games of the situations; now: none.
+
+- The rule of the house: out of the suit, a penalty card always goes (a heart in "hearts", a
+  queen in "queens", the barbu; the barbu or a queen in the general), whatever the look-ahead
+  thinks. Only exception: it never goes to a player going for a slam.
+
+- No more king or ace on a small card when a smaller one would leave the trick to the next
+  players (the king of clubs on the 4, in "no tricks" as in the general).
+- Never wins a trick with its own penalty card when it can keep it (the barbu over a small
+  heart while holding the ace of hearts).
+- Against a slam, never throws a penalty card to the player going for it.
+- When the look-ahead finds several moves equal, the experienced player's habit wins (throw
+  the heart, keep the small exit card) instead of a random pick among them.
+
 ## 1.1.4
 
 The opponents play like experienced players, in every contract:

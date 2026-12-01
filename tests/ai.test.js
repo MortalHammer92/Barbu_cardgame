@@ -72,7 +72,7 @@ test("the full AI does better than players who only follow their instinct", () =
     for (let seat = 0; seat < 4; seat++) {
       const state = Game.createGame({ seed, firstAnnouncer: seed % 4 });
       Game.startAnnouncing(state);
-      Game.announce(state, "queens");
+      Game.announce(state, "hearts");
       const random = Cards.createRng(seed * 4 + seat);
       while (state.phase !== "handOver") {
         if (state.phase === "trickEnd") { Game.collectTrick(state); continue; }
@@ -233,4 +233,31 @@ test("the discard: a short suit is only emptied when there is a bad card left to
   const loaded = [makeCard(DIAMONDS, 3), makeCard(SPADES, 9), makeCard(SPADES, QUEEN), makeCard(SPADES, 2)];
   const value = (hand) => AI.voidValue("queens", hand, makeCard(DIAMONDS, 3), new Array(52).fill(0));
   assert.ok(value(loaded) > value(calm) * 3, "a void is worth much more with a queen to throw");
+});
+
+test("common sense: in the general, no king on a small card when a small one leaves the trick to others", () => {
+  const hand = [makeCard(CLUBS, KING), makeCard(CLUBS, 7), makeCard(DIAMONDS, 6)];
+  const state = {
+    contract: "general", hands: [[], hand, [], []], playedCards: [makeCard(CLUBS, 4)],
+    trick: [{ player: 0, card: makeCard(CLUBS, 4) }], stats: noStats(),
+  };
+  const legal = [makeCard(CLUBS, KING), makeCard(CLUBS, 7)];
+  assert.equal(AI.isOddMove(state, 1, makeCard(CLUBS, KING), legal), true);
+  assert.equal(AI.isOddMove(state, 1, makeCard(CLUBS, 7), legal), false);
+});
+
+test("the rule of the house: out of the suit, a penalty card always goes", () => {
+  // Hearts contract, out of diamonds with my only heart and small clubs: the heart goes
+  const hand = [makeCard(HEARTS, 9), makeCard(CLUBS, 2), makeCard(CLUBS, 3), makeCard(SPADES, QUEEN)];
+  const state = handInProgress({
+    contract: "hearts", me: 1, tricksPlayed: 9, stats: noStats(),
+    trick: [{ player: 0, card: makeCard(DIAMONDS, 5) }],
+    hands: [
+      [makeCard(DIAMONDS, 7), makeCard(DIAMONDS, 9), makeCard(SPADES, 4)],
+      hand,
+      [makeCard(DIAMONDS, 2), makeCard(CLUBS, 9), makeCard(SPADES, 6), makeCard(HEARTS, 2)],
+      [makeCard(DIAMONDS, 3), makeCard(CLUBS, 5), makeCard(SPADES, 8), makeCard(HEARTS, 4)],
+    ],
+  });
+  for (let k = 1; k <= 5; k++) assert.equal(AI.chooseCard(state, { random: Cards.createRng(k) }), makeCard(HEARTS, 9));
 });
