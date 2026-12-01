@@ -66,8 +66,9 @@ Sans pub, sans compte.
 - **Rangez vos cartes à votre façon** : 1 min 30 au début de chaque manche (réglable) pour glisser
   vos cartes dans l'ordre que vous voulez, un bouton de tri rapide (♦ ♣ ♥ ♠ par défaut), et vous
   pouvez continuer à les déplacer pendant la manche. Lâchez une carte sur le tapis pour la jouer.
-- **Comme à une vraie table** : avant chaque manche, celui qui entame mélange, le suivant coupe et
-  le troisième distribue (vous cliquez quand c'est votre tour) ; les cartes glissent sur le tapis et rejoignent la pile du gagnant ; les plis sont retournés et comptés à la fin de chaque manche ; des sons (créés dans le code, sans fichier audio) qu'on peut couper.
+- **Comme à une vraie table** : avant chaque manche, celui qui entame mélange (à l'américaine, à la main, puis
+  encore à l'américaine), le suivant coupe et le troisième distribue une carte à la fois sur un tas devant chaque
+  joueur, qui le ramasse ensuite (vous cliquez quand c'est votre tour) ; les cartes glissent sur le tapis et rejoignent la pile du gagnant ; les plis sont retournés et comptés à la fin de chaque manche ; des sons (créés dans le code, sans fichier audio) qu'on peut couper.
 - **147 prénoms d'adversaires**, trois tirés au sort à chaque partie (🎲 pour en tirer un autre), ou tapez ceux que vous voulez :
   jouez contre « Mamie » et « Tonton ». L'IA varie ses choix pour ne pas dévoiler son plan.
 - **Page des règles** dans l'appli, et un **didacticiel** avec petits exercices, et un **coach** qui montre la meilleure carte et explique pourquoi.

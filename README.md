@@ -66,8 +66,9 @@ No ads, no account.
 - **Arrange your cards your way**: 1 min 30 at the start of each hand (adjustable) to drag
   your cards into any order, a quick-sort button (♦ ♣ ♥ ♠ by default), and you can keep
   rearranging during the hand. Drop a card on the table to play it.
-- **Feels like a real table**: before each hand, the player who leads first shuffles, the next one cuts and
-  the third deals (you click when it is your turn); the cards glide onto the cloth and are swept to the winner's pile; the tricks are turned over and counted at the end of each hand; sound effects (made in code, no audio files) can be switched off.
+- **Feels like a real table**: before each hand, the player who leads first shuffles (riffle, overhand, riffle),
+  the next one cuts and the third deals one card at a time onto a pile in front of each player, who then picks
+  it up (you click when it is your turn); the cards glide onto the cloth and are swept to the winner's pile; the tricks are turned over and counted at the end of each hand; sound effects (made in code, no audio files) can be switched off.
 - **147 opponent names**, three drawn at random each game (🎲 to draw another), or type the names you want:
   play against "Grandma" and "Uncle Tom". The AI mixes close choices so its plan is not obvious.
 - **Rules page** in the app, plus a **tutorial** with small exercises, and a **coach** that shows the best card and explains why.
