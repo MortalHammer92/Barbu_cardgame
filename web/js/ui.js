@@ -116,7 +116,7 @@
     const info = byId("hand-info");
     info.replaceChildren();
     if (!state) return;
-    info.append(el("span", {}, t("top.hand", { n: Math.min(state.handIndex + 1, Game.handsInGame(state)), total: Game.handsInGame(state) })));
+    info.append(el("span.hand-number", {}, t("top.hand", { n: Math.min(state.handIndex + 1, Game.handsInGame(state)), total: Game.handsInGame(state) })));
     if (state.contract) {
       const name = state.contract === "domino"
         ? t("top.dominoAt", { rank: rankLabel(state.dominoStart) })

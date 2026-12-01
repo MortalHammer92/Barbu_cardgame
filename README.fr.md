@@ -58,7 +58,7 @@ Sans pub, sans compte.
 - **En ligne entre amis** : créez une table, donnez son code (ou le lien), jusqu'à 3 amis la rejoignent depuis
   leur téléphone ou leur ordinateur ; l'IA prend les places libres. Les appareils se connectent directement
   (WebRTC) : pas de serveur de jeu, et chaque appareil ne reçoit que ses propres cartes.
-- **Sur téléphone** : une mise en page pour le téléphone tenu en largeur ; installez la version en ligne depuis
+- **Sur téléphone** : une mise en page pour le téléphone tenu droit ou en largeur ; installez la version en ligne depuis
   le navigateur (« Ajouter à l'écran d'accueil », elle marche alors aussi sans connexion) ou l'appli Android.
 - **Une IA solide** : avant chaque carte, les adversaires simulent des milliers de donnes possibles
   (voir [plus bas](#comment-réfléchit-lia)). Ils passent sous la carte, se défaussent des cartes
@@ -296,7 +296,7 @@ l'IA prend les places libres.
 ordinateurs et l'appli de bureau.
 
 **Y a-t-il une version téléphone ?**
-Oui : la version en ligne s'adapte au téléphone tenu en largeur et s'installe depuis le menu du navigateur
+Oui : la version en ligne s'adapte au téléphone, tenu droit ou en largeur, et s'installe depuis le menu du navigateur
 (*Ajouter à l'écran d'accueil*). Sur Android, vous pouvez aussi installer `Barbu-Android.apk` depuis les Releases.
 
 **C'est quoi, le « barbu » ?**

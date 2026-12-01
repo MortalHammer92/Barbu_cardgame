@@ -1,7 +1,7 @@
 """Prepares the Android project made by Capacitor (npx cap add android) before it is built.
 
 Run by GitHub Actions (.github/workflows/release.yml), after "npx cap add android":
-- the game is played sideways: the screen stays in landscape (both ways);
+- the screen turns with the phone: the game has a layout for each way of holding it;
 - the app's version comes from barbu/__init__.py, like the desktop versions;
 - the APK is signed with the project's key when it is given (GitHub secrets), so a new version
   installs over the old one and keeps the saved games. Without the key, Gradle signs it with a
@@ -45,12 +45,6 @@ def version_code(version: str) -> int:
 
 
 def main() -> None:
-    manifest = ANDROID / "app" / "src" / "main" / "AndroidManifest.xml"
-    text = manifest.read_text(encoding="utf-8")
-    if "screenOrientation" not in text:
-        text = text.replace("<activity", '<activity android:screenOrientation="sensorLandscape"', 1)
-    manifest.write_text(text, encoding="utf-8")
-
     gradle = ANDROID / "app" / "build.gradle"
     text = gradle.read_text(encoding="utf-8")
     text = re.sub(r"versionCode \d+", f"versionCode {version_code(VERSION)}", text)
@@ -58,7 +52,7 @@ def main() -> None:
     if "android_setup.py" not in text:
         text += SIGNING
     gradle.write_text(text, encoding="utf-8")
-    print(f"Android project ready: version {VERSION} ({version_code(VERSION)}), landscape")
+    print(f"Android project ready: version {VERSION} ({version_code(VERSION)})")
 
 
 if __name__ == "__main__":

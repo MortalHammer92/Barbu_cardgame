@@ -69,7 +69,8 @@
       <label class="switch">
         <input id="coach-toggle" type="checkbox">
         <span class="switch-track"></span>
-        <span data-i18n="top.coach"></span>
+        <span class="switch-icon" aria-hidden="true">💡</span>
+        <span class="switch-text" data-i18n="top.coach"></span>
       </label>
       <button id="btn-sound" class="bar-button round" type="button" data-i18n-label="settings.sound">🔊</button>
       <button id="btn-rules" class="bar-button round" type="button" data-i18n-label="menu.rules">?</button>
@@ -98,9 +99,6 @@
         <ol id="log"></ol>
       </aside>
     </main>
-
-    <!-- Phones held upright: the table needs the screen sideways -->
-    <div id="rotate-hint" aria-live="polite"><div class="rotate-icon">📱</div><p data-i18n="mobile.rotate"></p></div>
 
     <!-- Home screen -->
     <div id="home" hidden></div>

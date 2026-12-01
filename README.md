@@ -58,7 +58,7 @@ No ads, no account.
 - **Online with friends**: create a table, give its code (or the link), up to 3 friends join from their
   own phone or computer; the AI takes the empty seats. The devices connect directly to each other
   (WebRTC): no game server, and each device only ever receives its own cards.
-- **On your phone**: a layout made for phones held sideways; install the online version from the
+- **On your phone**: a layout for phones held upright or sideways; install the online version from the
   browser ("Add to Home screen", it then also plays offline) or the Android app.
 - **A smart AI**: the three opponents simulate thousands of possible deals before each card
   (see [below](#how-the-ai-thinks)). They slip under, dump their dangerous cards,
@@ -294,7 +294,7 @@ the AI fills the empty seats.
 When everybody is there, start the game. It works between phones, computers and the desktop app.
 
 **Is there a phone version?**
-Yes: the online version adapts to phones held sideways and can be installed from the browser menu
+Yes: the online version adapts to phones, held upright or sideways, and can be installed from the browser menu
 (*Add to Home screen*). Android users can also install `Barbu-Android.apk` from the Releases page.
 
 **What is the "barbu"?**

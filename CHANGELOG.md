@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Phones held upright: a portrait layout (and the domino stands upright, every card visible);
+  the Android app turns with the phone.
+- Every window you may close has a cross in its corner.
+- Windows fit small screens (buttons one under the other, equal margins).
+
 ## 1.1.0
 
 **Play together**

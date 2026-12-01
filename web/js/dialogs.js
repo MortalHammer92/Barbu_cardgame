@@ -147,6 +147,10 @@
     if (onClose) {
       backdrop.addEventListener("click", (event) => { if (event.target === backdrop) close(); });
       backdrop.closeDialog = close; // used by Escape
+      // A cross in the corner: the obvious way back
+      dialog.prepend(el("button.dialog-close", {
+        type: "button", "aria-label": t("settings.close"), title: t("settings.close"), onclick: () => close(),
+      }, "✕"));
     }
     const title = dialog.querySelector("h2");
     if (title) {
@@ -163,7 +167,7 @@
     }
     byId("modal-root").append(backdrop);
     // Keyboard users land in the window: on its main button, or on the window itself
-    const button = dialog.querySelector(".dialog-actions .primary, .dialog-actions button, button");
+    const button = dialog.querySelector(".dialog-actions .primary, .dialog-actions button, button:not(.dialog-close)");
     (button || dialog).focus({ preventScroll: true });
     return { close, dialog, remove };
   }
