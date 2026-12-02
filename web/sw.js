@@ -6,13 +6,13 @@
  * again in the background so the next visit gets the new version. The images of card faces and
  * backs are cached the first time they are shown.
  */
-const CACHE = "barbu-v1.1.5";
+const CACHE = "barbu-v1.1.6";
 
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",
   "img/logo.png", "img/logo-large.png", "img/icon-192.png", "img/icon-512.png",
   ...["cards", "rules", "game", "ai", "i18n", "decks", "themes", "tutorial", "names", "sound", "ui", "dialogs", "dealing",
-    "hand-input", "photo", "settings", "new-game", "tutorial-screen", "seats", "net", "lobby", "online", "storage", "app"]
+    "hand-input", "photo", "settings", "new-game", "tutorial-screen", "seats", "net", "lobby", "online", "storage", "journal", "app"]
     .map((name) => `js/${name}.js`),
 ];
 

@@ -242,6 +242,11 @@ const SITUATIONS = [
   { contract: "general", about: "Out of the suit: a queen or a high heart, never a small club",
     hand: "QS AH 2C 3C 4C 5C 6C 7C 8C 9C 10C JC", trick: "5D", avoid: "2C 3C 4C" },
 
+  { contract: "queens", about: "Slam: East has 3 queens, the queen of spades is out: keep my only ace of spades",
+    hand: "AS 2S 6C 7C 8D", gone: "QH QD QC", out: "QS", slamRunner: 3, takenQueens: 3, avoid: "AS" },
+  { contract: "queens", about: "West has two queens and wins the trick: keep my queen back",
+    hand: "QC 9S 4H 5H 6S 7S 8S 9H 10H JH 2S 3S", trick: "AD", nearSlam: 0, avoid: "QC" },
+
   // ---- Domino: build the suits from the starting rank (here 7) ----
   { contract: "domino", about: "Open the suit where I have the next cards, not one only for the others",
     hand: "7D 8D 9D 7S 2C 3C 4C 5C 6C 2H 3H 4H 5H", layout: "", avoid: "7S", best: "7D" },
@@ -338,6 +343,7 @@ function buildState(situation, random) {
       stats.queens[runner] = state.playedCards.filter((c) => Cards.rankOf(c) === Cards.QUEEN).length;
     }
   }
+  if (situation.nearSlam !== undefined) stats.queens[situation.nearSlam] = 2;
   state.stats = stats;
   if (situation.contract === "domino") {
     state.layout = parseLayout(situation.layout);

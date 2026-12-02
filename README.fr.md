@@ -229,7 +229,8 @@ Les adversaires fonctionnent en deux étages ([`web/js/ai.js`](web/js/ai.js)) :
    alors qu'elle pouvait passer dessous, garder une dame qu'elle pouvait jeter...), doit rapporter
    nettement plus, au moins 15 points, sinon il est écarté. Et une règle de la maison n'est jamais
    enfreinte : quand on n'a plus la couleur, une carte à points part (un cœur aux Cœurs, une dame,
-   le barbu), sauf vers un joueur qui vise le chelem.
+   le barbu), sauf vers un joueur qui vise le chelem (ou, pour une dame, vers un joueur qui en a
+   déjà deux, quand une autre carte peut partir).
 
 Son objectif n'est pas seulement « peu de points pour moi », mais *mes points moins ceux des autres*,
 avec plus de poids sur celui qui mène la partie. C'est ce qui la pousse à sacrifier quelques points
@@ -242,7 +243,7 @@ puis comparé à ce qu'obtiendrait une main moyenne.
 `node scripts/ai_benchmark.js` le mesure : l'IA complète marque nettement moins de points que des
 joueurs qui ne suivent que leur instinct, dans tous les contrats.
 
-`node scripts/ai_audit.js` vérifie qu'elle joue *avec bon sens* : 100 situations de jeu (entames,
+`node scripts/ai_audit.js` vérifie qu'elle joue *avec bon sens* : une centaine de situations de jeu (entames,
 fournir, défausses, chelems, domino), chacune avec le coup qu'un joueur expérimenté jouerait ou ne
 jouerait jamais, rejouées avec les cartes cachées distribuées autrement à chaque fois. Ajoutez
 `--verbose` pour voir chaque situation. Quelques-unes sont marquées « debated » : des coups qui

@@ -272,6 +272,12 @@
     if (legal.length === 1) return legal[0];
     const style = (context && context.style) || NEUTRAL_STYLE;
     if (context) {
+      // Slam defence: keep my only card able to catch the last queen, and do not hand a third
+      // queen to a player who has two
+      const discarding = trick.length > 0 && suitOf(legal[0]) !== suitOf(trick[0].card);
+      const keep = legal.filter((card) => !wastesStopper(contract, context.stats, context.me, hand, played, trick, card) &&
+        !(discarding && feedsNearSlam(contract, context.stats, trick, card)));
+      if (keep.length > 0 && keep.length < legal.length) return instinctTrickCard(contract, hand, keep, trick, played, context);
       const runner = slamRunner(contract, context.stats);
       if (runner === context.me) return goForSlam(contract, hand, legal, trick, played);
       if (runner !== -1) {
@@ -719,6 +725,9 @@
       return mine.mine === 0 && mine.others > 0 && legal.some((other) => opens(other).mine > 0);
     }
     const trick = state.trick;
+    if (wastesStopper(state.contract, state.stats, me, hand, played, trick, card)) return legal.length > 1;
+    if (feedsNearSlam(state.contract, state.stats, trick, card) && suitOf(card) !== suitOf(trick[0].card) &&
+        legal.some((other) => rankOf(other) !== QUEEN)) return true;
     const runner = slamRunner(state.contract, state.stats);
     if (runner !== -1) {
       // Fighting a slam, sacrifices are fine; feeding the runner a penalty card is not
@@ -749,6 +758,35 @@
   }
 
   /**
+   * Queens contract, a player has three queens: my cards that can still capture the last one
+   * (the ace or king of its suit). Spending the only one on another trick gives them the slam.
+   */
+  function slamStoppers(contract, stats, me, hand, played) {
+    if (contract !== "queens") return [];
+    const runner = slamRunner(contract, stats);
+    if (runner === -1 || runner === me) return [];
+    const missing = Cards.SUITS.map((suit) => makeCard(suit, QUEEN)).filter((q) => !played[q] && !hand.includes(q));
+    if (missing.length !== 1) return [];
+    return hand.filter((card) => suitOf(card) === suitOf(missing[0]) && rankOf(card) > QUEEN);
+  }
+
+  /** Playing `card` would waste my only card able to catch the last queen of a slam. */
+  function wastesStopper(contract, stats, me, hand, played, trick, card) {
+    const stoppers = slamStoppers(contract, stats, me, hand, played);
+    if (stoppers.length !== 1 || card !== stoppers[0]) return false;
+    return !trick.some((play) => rankOf(play.card) === QUEEN && suitOf(play.card) === suitOf(card));
+  }
+
+  /**
+   * Queens contract: the player winning the trick already has two queens. Throwing them a
+   * third one builds their slam, so a queen is kept back when another card can go.
+   */
+  function feedsNearSlam(contract, stats, trick, card) {
+    if (contract !== "queens" || trick.length === 0 || rankOf(card) !== QUEEN) return false;
+    return stats.queens[Rules.winningPlay(trick).player] >= 2;
+  }
+
+  /**
    * The rule of the house: a player who cannot follow suit and holds a penalty card (a heart
    * in "hearts", a queen, the barbu...) throws one, whatever the look-ahead thinks (see `mustGo`).
    * The only exception is a slam in progress: the penalty card must not go to the player going
@@ -763,6 +801,9 @@
       const runnerMayWin = Rules.winningPlay(trick).player === runner || !trick.some((play) => play.player === runner);
       if (runnerMayWin) return legal;
     }
+    // Except to a player who already has two queens: then a queen is kept back if possible
+    const notFeeding = legal.filter((card) => !feedsNearSlam(state.contract, state.stats, trick, card));
+    if (notFeeding.length > 0 && notFeeding.length < legal.length) return notFeeding;
     const penalties = legal.filter((card) => mustGo(state.contract, card));
     return penalties.length > 0 ? penalties : legal;
   }

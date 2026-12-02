@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -65,6 +66,28 @@ class Storage:
                 json.dump(self._data, file, ensure_ascii=False)
             os.replace(temporary, self._path)
         return True
+
+    # The game journal (web/js/journal.js), only on a computer where it was switched on
+
+    def journal_enabled(self) -> bool:
+        return journal_folder() is not None
+
+    def append_journal(self, name: str, text: str) -> bool:
+        folder = journal_folder()
+        if folder is None or not re.fullmatch(r"[\w-]+\.txt", name):
+            return False
+        with (folder / name).open("a", encoding="utf-8") as file:
+            file.write(text)
+        return True
+
+
+def journal_folder() -> Path | None:
+    """Where the game journal is written, if it was switched on with journal_on.bat."""
+    try:
+        folder = Path((data_folder() / "journal-folder.txt").read_text(encoding="utf-8").strip())
+    except OSError:
+        return None
+    return folder if folder.is_dir() else None
 
 
 def remember_language(language: str, path: Path | None = None) -> None:

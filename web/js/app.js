@@ -21,6 +21,7 @@
   const HUMAN = 0;
   const Sound = root.BarbuSound;
   const storage = root.BarbuStorage;
+  const Journal = root.BarbuJournal;
 
   /** Pauses (ms) before a computer player moves, after a trick, after an announce, per speed. */
   const DELAYS = {
@@ -262,6 +263,7 @@
       app.sorting = null;
       UI.setStatus("");
       addLog(`— ${t("top.hand", { n: app.state.handIndex + 1, total: Game.handsInGame(app.state) })} —`);
+      Journal.startHand(app.state, names());
       Game.startAnnouncing(app.state);
       online.share({ kind: "announcing" });
       advance();
@@ -325,6 +327,7 @@
   function announce(contract, rank) {
     if (online.isGuest()) return online.sendToHost({ type: "announce", contract, rank });
     const events = Game.announce(app.state, contract, rank);
+    Journal.announce(app.state);
     online.share({ kind: "announced", contract, rank, events });
     return presentAnnounce(contract, rank, events, advance);
   }
@@ -359,6 +362,7 @@
   /** Domino: the player whose turn it is cannot place anything and passes. */
   function passTurn() {
     if (online.isGuest()) return online.sendToHost({ type: "pass" });
+    Journal.pass(app.state.current);
     const events = Game.passTurn(app.state);
     online.share({ kind: "passed", events });
     UI.setStatus("");
@@ -423,6 +427,7 @@
     const player = app.state.current;
     const before = app.state.trick.length;
     const events = Game.playCard(app.state, card);
+    Journal.play(player, card, before === 0);
     online.share({ kind: "played", player, card, before, events });
     presentPlay(player, card, before, origin, events);
     return advance();
@@ -497,6 +502,7 @@
 
   /** End of a hand: the piles are turned over and counted on the table, then the summary opens. */
   function showHandSummary() {
+    Journal.endHand(app.state);
     render();
     UI.setStatus("");
     UI.countHand(app.state, names(), { tick: Sound.tick, done: Sound.counted }, stillHere(() => later(900, openHandSummary)));
@@ -608,6 +614,7 @@
     const setup = options || lastSetup();
     app.practice = practice;
     app.log = [];
+    Journal.newGame();
     app.state = Game.createGame({
       firstAnnouncer: Math.floor(Math.random() * 4),
       names: ["", ...setup.opponents],
@@ -765,6 +772,7 @@
 
   async function init() {
     await storage.load();
+    await Journal.init(storage);
     Object.assign(app.settings, storage.read("barbu.settings", {}));
     app.settings.photo = storage.read("barbu.photo", null);
     applyLook();

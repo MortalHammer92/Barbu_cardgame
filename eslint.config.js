@@ -11,7 +11,7 @@ const browser = {
   Intl: "readonly",
 };
 const node = {
-  module: "writable", require: "readonly", process: "readonly", console: "readonly",
+  module: "writable", require: "readonly", process: "readonly", console: "readonly", structuredClone: "readonly",
   __dirname: "readonly", globalThis: "readonly",
 };
 

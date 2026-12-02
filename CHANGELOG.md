@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.6
+
+- Fixed: on a phone held upright, the end-of-hand counting showed only two players out of four;
+  the four boxes now sit two by two, each player on their side. On a low screen (phone held
+  sideways) the boxes are narrower and stay above the hand.
+- Queens slam defence, after two slams let through in one game: the opponents keep their only
+  card able to catch the last queen (the ace of spades when the queen of spades is missing),
+  and no longer throw a third queen to a player who has two when another card can go.
+  The audit has 102 situations; 1.1.5 failed both new ones 19 times out of 20, now never.
+- A game journal for studying the computer players (desktop app only, off unless switched on
+  on the computer): every hand as dealt, every card in order, the points, in a text file.
+- A new test proves the opponents never look at the others' cards: in every contract, dealing
+  the hidden cards differently does not change their choice.
+
 ## 1.1.5
 
 An audit of the opponents on 100 table situations (`node scripts/ai_audit.js`): every contract,

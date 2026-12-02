@@ -261,3 +261,62 @@ test("the rule of the house: out of the suit, a penalty card always goes", () =>
   });
   for (let k = 1; k <= 5; k++) assert.equal(AI.chooseCard(state, { random: Cards.createRng(k) }), makeCard(HEARTS, 9));
 });
+
+test("the AI never looks at the others' cards: swapping their hands changes nothing", () => {
+  const swapped = (state) => {
+    // Same numbers of cards, same known voids (none at the first trick), other cards
+    const copy = structuredClone(state);
+    const me = state.current;
+    const others = [0, 1, 2, 3].filter((p) => p !== me);
+    const pool = Cards.shuffle(others.flatMap((p) => state.hands[p]), Cards.createRng(99));
+    for (const p of others) copy.hands[p] = pool.splice(0, state.hands[p].length);
+    return copy;
+  };
+  for (const contract of ["tricks", "hearts", "queens", "barbu", "general", "domino"]) {
+    for (let seed = 1; seed <= 3; seed++) {
+      const state = Game.createGame({ seed });
+      Game.startAnnouncing(state);
+      assert.deepEqual(
+        AI.chooseContract(state, { random: Cards.createRng(seed) }),
+        AI.chooseContract(swapped(state), { random: Cards.createRng(seed) }));
+      Game.announce(state, contract, contract === "domino" ? 7 : null);
+      while (Game.mustPass(state)) Game.passTurn(state); // domino: no 7, the player passes
+      const options = () => ({ random: Cards.createRng(seed), rollouts: 300 });
+      assert.equal(AI.chooseCard(state, options()), AI.chooseCard(swapped(state), options()), `${contract}, seed ${seed}`);
+    }
+  }
+});
+
+test("a player out of a suit is known to all, whoever it is (you or a computer player)", () => {
+  for (let shown = 0; shown < 4; shown++) {
+    const state = Game.createGame({ seed: 5 });
+    Game.startAnnouncing(state);
+    Game.announce(state, "barbu");
+    state.excluded[shown] = state.excluded[shown].map((_, card) => Cards.suitOf(card) === HEARTS);
+    for (const me of [0, 1, 2, 3].filter((p) => p !== shown)) {
+      for (let k = 0; k < 20; k++) {
+        const hands = AI.imagineHands(state, me, Cards.createRng(k));
+        assert.ok(hands[shown].every((card) => Cards.suitOf(card) !== HEARTS), `player ${me} imagines hearts for ${shown}`);
+      }
+    }
+  }
+});
+
+test("slam defence: the only card able to catch the last queen is kept", () => {
+  // West (player 3) has three queens; the queen of spades is still out. I hold the ace of
+  // spades: on a diamond lead I may not spend it, and I do not lead it either.
+  const stats = { tricks: [0, 0, 0, 5], hearts: [0, 0, 0, 0], queens: [0, 0, 0, 3], barbu: -1 };
+  const played = new Array(52).fill(0);
+  for (const suit of [HEARTS, DIAMONDS, CLUBS]) played[makeCard(suit, QUEEN)] = 1;
+  const hand = [makeCard(SPADES, ACE), makeCard(SPADES, 2), makeCard(CLUBS, 6)];
+  const lead = AI.instinctTrickCard("queens", hand, hand, [], played, { me: 0, stats });
+  assert.notEqual(lead, makeCard(SPADES, ACE));
+});
+
+test("slam defence: no third queen thrown to a player who has two", () => {
+  const stats = { tricks: [0, 2, 0, 0], hearts: [0, 0, 0, 0], queens: [0, 2, 0, 0], barbu: -1 };
+  const trick = [{ player: 1, card: makeCard(DIAMONDS, ACE) }];
+  const hand = [makeCard(CLUBS, QUEEN), makeCard(SPADES, 9), makeCard(HEARTS, 4)];
+  const card = AI.instinctTrickCard("queens", hand, hand, trick, new Array(52).fill(0), { me: 2, stats });
+  assert.notEqual(card, makeCard(CLUBS, QUEEN));
+});

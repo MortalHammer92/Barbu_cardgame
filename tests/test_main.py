@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 import main  # noqa: E402
 from barbu import i18n, install  # noqa: E402
+from barbu import storage as storage_module  # noqa: E402
 from barbu.storage import Storage, remember_language  # noqa: E402
 
 
@@ -43,6 +44,22 @@ def test_the_language_chosen_in_the_installer_is_kept(tmp_path):
     settings = json.loads(Storage(path).load()["barbu.settings"])
     assert settings == {"table": "deco", "language": "de"}
     assert install.game_language(path) == "de"
+
+
+def test_the_journal_is_off_unless_switched_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage_module, "data_folder", lambda: tmp_path)
+    storage = Storage(tmp_path / "data.json")
+    assert not storage.journal_enabled()
+    assert not storage.append_journal("game.txt", "nothing")
+
+    folder = tmp_path / "journal"
+    folder.mkdir()
+    (tmp_path / "journal-folder.txt").write_text(str(folder), encoding="utf-8")
+    assert storage.journal_enabled()
+    assert storage.append_journal("2026-12-02_09h12.txt", "Hand 1\n")
+    assert storage.append_journal("2026-12-02_09h12.txt", "Hand 2\n")
+    assert (folder / "2026-12-02_09h12.txt").read_text(encoding="utf-8") == "Hand 1\nHand 2\n"
+    assert not storage.append_journal("../outside.txt", "no")  # only plain file names
 
 
 def test_the_game_files_are_found():
